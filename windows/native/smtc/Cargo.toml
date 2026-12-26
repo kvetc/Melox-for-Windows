@@ -1,0 +1,25 @@
+[package]
+name = "melox-smtc"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+windows = { version = "0.57.0", features = [
+    "Foundation",
+    "Media",
+    "Media_Playback",
+    "Storage",
+    "Storage_Streams",
+    "Storage_FileProperties",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true

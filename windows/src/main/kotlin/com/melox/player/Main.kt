@@ -1,0 +1,368 @@
+package com.melox.player
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.loadImageBitmap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.melox.player.library.MusicScanner
+import com.melox.player.playback.AudioPlayer
+import com.melox.player.playback.UnavailableAudioPlayer
+import com.melox.player.playback.VlcAudioPlayer
+import com.melox.player.playback.PLAYER_PROCESS_ARGUMENT
+import com.melox.player.playback.PlaybackStatus
+import com.melox.player.playback.runVlcPlayerProcess
+import com.melox.player.settings.CloseWindowAction
+import com.melox.player.settings.SettingsStore
+import com.melox.player.settings.ThemeMode
+import com.melox.player.ui.GlassWarmup
+import com.melox.player.ui.LocalMiSansFontFamily
+import com.melox.player.ui.LocalSnackbarHostState
+import com.melox.player.ui.LocalTextInputFocused
+import com.melox.player.ui.MeloxApp
+import com.melox.player.ui.rememberMiSansFontFamily
+import com.melox.player.ui.rememberMiSansTextStyles
+import com.melox.player.ui.WindowCaptionButtonsWidth
+import com.melox.player.ui.WindowCaptionHeight
+import com.melox.player.ui.WindowCaptionIconSize
+import com.melox.player.ui.WindowControls
+import com.melox.player.ui.chooseMusicFolder
+import com.melox.player.ui.isMiuixWideLayout
+import java.awt.Dimension
+import javax.imageio.ImageIO
+import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+
+fun main(args: Array<String>) {
+    if (PLAYER_PROCESS_ARGUMENT in args) {
+        runVlcPlayerProcess()
+        return
+    }
+    val singleInstance = SingleInstanceManager()
+    if (!singleInstance.acquire()) return
+    val audioPlayer = runCatching { VlcAudioPlayer() as AudioPlayer }.getOrElse { UnavailableAudioPlayer(it) }
+    val controller = AppController(MusicScanner(), audioPlayer, SettingsStore())
+    val desktopLyrics = DesktopLyricsController(
+        controller.state,
+        controller::updateDesktopLyricsGeometry,
+        { controller.setDesktopLyricsEnabled(false) },
+    )
+    val mediaControls = SystemMediaControls(
+        onPlay = controller::resumePlayback,
+        onPause = controller::pausePlayback,
+        onPrevious = controller::previous,
+        onNext = controller::next,
+        onSeek = controller::seekTo,
+    )
+    application {
+    val state by controller.state.collectAsState()
+    val windowState = rememberWindowState(
+        width = 1_100.dp,
+        height = 760.dp,
+        position = WindowPosition.Aligned(Alignment.Center),
+    )
+    val closeRequested = remember { mutableStateOf(false) }
+    val windowCloseRequested = remember { mutableStateOf(false) }
+    val windowVisible = remember { mutableStateOf(true) }
+    val textInputFocused = remember { mutableStateOf(false) }
+    val icon = remember {
+        val bitmap = requireNotNull(ClassLoader.getSystemResourceAsStream("icon.png")).use(::loadImageBitmap)
+        BitmapPainter(bitmap)
+    }
+    Window(
+        onCloseRequest = { windowCloseRequested.value = true },
+        onPreviewKeyEvent = { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.Spacebar &&
+                !state.searchActive && !state.searchTransitionActive && !textInputFocused.value
+            ) {
+                controller.togglePlayback()
+                true
+            } else {
+                false
+            }
+        },
+        onKeyEvent = { event ->
+            if (event.type != KeyEventType.KeyDown) {
+                false
+            } else {
+                when {
+                    event.isCtrlPressed && event.key == Key.DirectionLeft -> {
+                        controller.previous()
+                        true
+                    }
+                    event.isCtrlPressed && event.key == Key.DirectionRight -> {
+                        controller.next()
+                        true
+                    }
+                    event.key == Key.DirectionLeft -> {
+                        controller.seekBy(-5_000L)
+                        true
+                    }
+                    event.key == Key.DirectionRight -> {
+                        controller.seekBy(5_000L)
+                        true
+                    }
+                    else -> false
+                }
+            }
+        },
+        title = "Melox for Windows",
+        icon = icon,
+        state = windowState,
+        undecorated = true,
+        transparent = false,
+    ) {
+        val nativeWindow = remember(window) { NativeWindowManager(window) }
+        val tray = remember(controller) {
+            SystemTrayController(
+                window = window,
+                nativeWindow = nativeWindow,
+                onShowWindow = {
+                    nativeWindow.show()
+                    windowVisible.value = true
+                },
+                onHideWindow = {
+                    nativeWindow.hide()
+                    windowVisible.value = false
+                },
+                onTogglePlayback = controller::togglePlayback,
+                onPrevious = controller::previous,
+                onNext = controller::next,
+                onExit = { closeRequested.value = true },
+            )
+        }
+        val taskbarButtons = remember(controller) {
+            TaskbarButtons(
+                nativeWindow = nativeWindow,
+                onPrevious = controller::previous,
+                onPlayPause = controller::togglePlayback,
+                onNext = controller::next,
+            )
+        }
+        LaunchedEffect(nativeWindow) {
+            window.minimumSize = Dimension(360, 600)
+            window.iconImages = WINDOW_ICON_SIZES.map(::loadAwtIcon)
+            nativeWindow.attach()
+            nativeWindow.attachCanvas()
+            singleInstance.onActivate = {
+                nativeWindow.show()
+                windowVisible.value = true
+            }
+            runCatching { mediaControls.attach() }.onFailure { it.printStackTrace() }
+            tray.attach()
+            delay(2_000)
+            taskbarButtons.attach(window)
+        }
+        LaunchedEffect(state) {
+            mediaControls.update(state)
+            tray.setPlaying(state.playback.status == PlaybackStatus.PLAYING)
+            tray.setTrackTitle(state.currentTrack?.title)
+            taskbarButtons.update(state)
+        }
+        LaunchedEffect(windowVisible.value) {
+            tray.setWindowVisible(windowVisible.value)
+        }
+        LaunchedEffect(windowCloseRequested.value) {
+            if (!windowCloseRequested.value) return@LaunchedEffect
+            windowCloseRequested.value = false
+            when (state.settings.closeWindowAction) {
+                CloseWindowAction.MINIMIZE_TO_TRAY,
+                CloseWindowAction.MINIMIZE_TO_TRAY_AND_PAUSE,
+                -> if (tray.isAvailable) {
+                    if (state.settings.closeWindowAction == CloseWindowAction.MINIMIZE_TO_TRAY_AND_PAUSE) {
+                        controller.pausePlayback()
+                    }
+                    nativeWindow.hide()
+                    windowVisible.value = false
+                } else {
+                    closeRequested.value = true
+                }
+                CloseWindowAction.CLOSE_APP -> closeRequested.value = true
+            }
+        }
+        LaunchedEffect(closeRequested.value) {
+            if (closeRequested.value) {
+                nativeWindow.hide()
+                delay(250)
+                mediaControls.close()
+                tray.close()
+                taskbarButtons.close()
+                desktopLyrics.close()
+                controller.close()
+                singleInstance.close()
+                exitApplication()
+            }
+        }
+        DisposableEffect(nativeWindow) {
+            onDispose {
+                mediaControls.close()
+                tray.close()
+                taskbarButtons.close()
+                singleInstance.close()
+                nativeWindow.detach()
+            }
+        }
+        val systemDark = isSystemInDarkTheme()
+        val dark = when (state.settings.themeMode) {
+            ThemeMode.SYSTEM -> systemDark
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
+        val fontFamily = rememberMiSansFontFamily()
+        val textStyles = rememberMiSansTextStyles(fontFamily)
+        val baseDensity = LocalDensity.current
+        val displayDensity = remember(baseDensity, state.settings.displayScalePercent) {
+            Density(
+                density = baseDensity.density * state.settings.displayScalePercent / 100f,
+                fontScale = baseDensity.fontScale,
+            )
+        }
+        val snackbarHostState = remember { SnackbarHostState() }
+        CompositionLocalProvider(
+            LocalDensity provides displayDensity,
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalMiSansFontFamily provides fontFamily,
+            LocalTextInputFocused provides textInputFocused,
+        ) {
+        MiuixTheme(
+            colors = if (dark) darkColorScheme() else lightColorScheme(),
+            textStyles = textStyles,
+        ) {
+        Box(Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val captionIconPixels = with(density) { WindowCaptionIconSize.roundToPx() }
+            val captionIconSize = windowIconSizeForPixels(captionIconPixels)
+            val captionIcon = remember(captionIconSize) {
+                val bitmap = requireNotNull(ClassLoader.getSystemResourceAsStream("icons/melox-$captionIconSize.png")).use(::loadImageBitmap)
+                BitmapPainter(bitmap)
+            }
+            nativeWindow.captionHeightPx = with(density) { WindowCaptionHeight.roundToPx() }
+            nativeWindow.captionButtonsWidthPx = with(density) { WindowCaptionButtonsWidth.roundToPx() }
+            nativeWindow.captionLeadingButtonWidthPx = if (state.playerExpanded && state.currentTrack != null) {
+                with(density) { 46.dp.roundToPx() }
+            } else {
+                0
+            }
+            val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+            var playerBackdropRetained by remember { mutableStateOf(false) }
+            var playerBackdropGeneration by remember { mutableIntStateOf(0) }
+            LaunchedEffect(state.playerExpanded) {
+                if (state.playerExpanded) playerBackdropRetained = true
+            }
+            val playerBackdropActive = state.playerExpanded || playerBackdropRetained
+            val graphicsContext = LocalGraphicsContext.current
+            val playerBackdrop = if (playerBackdropActive) {
+                val graphicsLayer = remember(graphicsContext, playerBackdropGeneration) {
+                    graphicsContext.createGraphicsLayer()
+                }
+                DisposableEffect(graphicsLayer) {
+                    onDispose { graphicsContext.releaseGraphicsLayer(graphicsLayer) }
+                }
+                rememberLayerBackdrop(graphicsLayer, backgroundColor = MiuixTheme.colorScheme.surface)
+            } else {
+                null
+            }
+            if (state.settings.blurEnabled) GlassWarmup()
+            Scaffold(
+                containerColor = MiuixTheme.colorScheme.surface,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                popupHost = {
+                    MiuixPopupHost()
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val wide = isMiuixWideLayout(maxWidth, maxHeight)
+                        SnackbarHost(
+                            state = snackbarHostState,
+                            modifier = Modifier.align(Alignment.BottomCenter).wrapContentWidth().widthIn(max = 520.dp)
+                                .padding(bottom = if (state.playerExpanded) 0.dp else if (wide) 68.dp else 84.dp),
+                        )
+                    }
+                    WindowControls(
+                        maximized = nativeWindow.maximized.value || nativeWindow.fullScreen.value,
+                        icon = captionIcon,
+                        playerExpanded = state.playerExpanded && state.currentTrack != null,
+                        topmost = nativeWindow.topmost.value,
+                        fullScreen = nativeWindow.fullScreen.value,
+                        backdrop = (if (state.playerExpanded) playerBackdrop else backdrop).takeIf { state.settings.blurEnabled },
+                        onMinimize = nativeWindow::minimize,
+                        onToggleMaximize = nativeWindow::toggleMaximize,
+                        onToggleTopmost = { nativeWindow.setTopmost(!nativeWindow.topmost.value) },
+                        onToggleFullScreen = nativeWindow::toggleFullScreen,
+                        onRefreshLibrary = { if (!state.isScanning) controller.scan() },
+                        desktopLyricsEnabled = state.settings.desktopLyrics.enabled,
+                        onToggleDesktopLyrics = {
+                            controller.setDesktopLyricsEnabled(!state.settings.desktopLyrics.enabled)
+                        },
+                        onClose = { windowCloseRequested.value = true },
+                        onPlayerClose = { controller.setPlayerExpanded(false) },
+                    )
+                },
+            ) {
+                MeloxApp(
+                    controller = controller,
+                    state = state,
+                    backdrop = backdrop,
+                    snackbarHostState = snackbarHostState,
+                    playerBackdrop = playerBackdrop,
+                    onPlayerExitFinished = {
+                        if (playerBackdropRetained) {
+                            playerBackdropRetained = false
+                            playerBackdropGeneration++
+                        }
+                    },
+                    renderActive = windowVisible.value && !nativeWindow.minimized.value,
+                    onChooseFolder = {
+                        chooseMusicFolder(state.settings.musicFolder)?.let(controller::scan)
+                    },
+                )
+            }
+        }
+        }
+        }
+    }
+}
+}
+
+private val WINDOW_ICON_SIZES = listOf(16, 24, 32, 48, 64, 128, 256)
+
+internal fun windowIconSizeForPixels(targetPixels: Int): Int =
+    WINDOW_ICON_SIZES.firstOrNull { it >= targetPixels } ?: WINDOW_ICON_SIZES.last()
+
+private fun loadAwtIcon(size: Int) = requireNotNull(
+    ClassLoader.getSystemResourceAsStream("icons/melox-$size.png"),
+).use(ImageIO::read)

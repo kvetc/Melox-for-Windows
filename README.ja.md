@@ -1,107 +1,42 @@
-<div align="center">
+# Melox for Windows
 
-<img src="assets/Melox-icon.png" alt="Melox アプリアイコン" width="96"><br>
+Compose Multiplatform、Miuix、Rust、VLC を使用した Windows 向けローカル音楽プレーヤーです。
 
-# [Melox](https://github.com/Inefy-03/Melox)
-
-#### <a href="https://github.com/compose-miuix-ui/miuix">Miuix</a> をベースにした Android 向けローカル音楽プレーヤー
-
-![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat&logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.13.0-blue?style=flat)
-![Miuix](https://img.shields.io/badge/Miuix-0.9.5--rc06-4F6BED?style=flat)
-![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-4F6BED?style=flat)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-9.1-4F6BED?style=flat)
-
-Language: [中文](./README.md) | [English](./README.en.md) | **日本語**
-
-</div>
-
----
+[中文](./README.md) | [English](./README.en.md) | **日本語**
 
 ## 概要
 
-Melox は、Jetpack Compose、Miuix、AndroidX Media3 を使用した Android 向けローカル音楽プレーヤーです。一部の画面は HyperOS のシステムアプリのデザインを忠実に再現しています。
+[Melox](https://github.com/Inefy-03/Melox) の画面と操作を参考に、Windows 向けに実装した独立プロジェクトです。Melox 公式の Windows 版ではありません。
 
-## 画面プレビュー
-
-### メイン画面
-<table>
-  <tr>
-    <td><img src="./screenshot/1.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/2.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/3.png" width="200" alt="03"></td>
-    <td><img src="./screenshot/4.png" width="200" alt="04"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/5.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/6.png" width="200" alt="06"></td>
-    <td><img src="./screenshot/7.png" width="200" alt="07"></td>
-    <td><img src="./screenshot/8.png" width="200" alt="08"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/9.png" width="200" alt="09"></td>
-    <td><img src="./screenshot/10.png" width="200" alt="10"></td>
-    <td><img src="./screenshot/11.png" width="200" alt="11"></td>
-    <td><img src="./screenshot/12.png" width="200" alt="12"></td>
-  </tr>
-</table>
-
-### プレーヤーと歌詞
-
-<table>
-  <tr>
-    <td><img src="./screenshot/13.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/14.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/15.png" width="200" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/16.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/17.png" width="200" alt="04"></td>
-    <td><img src="./screenshot/18.png" width="200" alt="06"></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./screenshot/19.jpg" width="400" alt="01"></td>
-    <td><img src="./screenshot/20.jpg" width="400" alt="02"></td>
-    <td><img src="./screenshot/21.jpg" width="400" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/22.jpg" width="400" alt="04"></td>
-    <td><img src="./screenshot/23.jpg" width="400" alt="05"></td>
-    <td><img src="./screenshot/24.jpg" width="400" alt="06"></td>
-  </tr>
-</table>
-
-
+レスポンシブな Miuix 音楽ライブラリ、歌单と再生キュー、LRC/TTML 歌詞、逐字ハイライトに対応しています。ネイティブのデスクトップ歌詞ウィンドウは、複数のカードスタイル、長文スクロール、マルチディスプレイ DPI、一時停止・全画面時の非表示、マウスパススルーに対応しています。
 
 ## 動作要件
 
-- Android 9（API 28）以降
-- リキッドガラスなどのリアルタイム視覚効果には Android 13 以降が必要です
+- 64 ビット版 Windows 10 / Windows 11
+- MSI には Java、VLC、必要なランタイムが含まれます
+- MP3、FLAC、WAV、AAC、ALAC、M4A、MP4、OGG、Opus などの一般的な音声形式に対応
 
-## 対応形式と権限
+## ビルド
 
-- AAC、ALAC、FLAC、M4A、MP3、MP4、WAV などの一般的なローカル音声形式に対応
-- 初回スキャンには音楽へのアクセス権限が必要です。Android 13 以降では「音楽と音声」、Android 12 以前ではストレージの読み取り権限を許可してください
-- カスタムフォルダーを使用する場合は、システムのフォルダー選択画面で対象フォルダーとそのサブフォルダーへのアクセスを許可してください
-- 現在、APK は `arm64-v8a` 向けのみ提供しています
+JDK 21、Rust stable（MSVC）、Visual Studio 2022 C++ Build Tools、Windows SDK が必要です。
 
-## ダウンロードとインストール
+ビルドスクリプトは `D:\Android` 以下のツールパスを使用します。環境に合わせて `windows/build.gradle.kts` のパスを変更し、次を実行してください。
 
-- ダウンロード：[Releases](https://github.com/Inefy-03/Melox/releases) ｜ [Telegram](https://t.me/MeloxPlayer)
+```bash
+cd windows
+../gradlew test packageMsi
+```
+
+MSI は `windows/build/compose/binaries/main/msi/` に出力されます。VLC は自動でダウンロードされ、デスクトップ歌詞コンポーネントは Cargo で自動的にビルドされます。
 
 ## 謝辞
 
+- [Melox](https://github.com/Inefy-03/Melox) - 元となる画面と機能の参考
 - [Miuix](https://github.com/compose-miuix-ui/miuix) - UI コンポーネントとデザインシステム
-- [AndroidX Media3](https://developer.android.com/media/media3) - ローカル再生とシステムメディアセッション
+- [Lyrics UpFront](https://github.com/ijuice-j/lyrics-upfront) - デスクトップ歌詞の基盤
+- [VLC](https://www.videolan.org/vlc/) / [vlcj](https://github.com/caprica/vlcj) - 音声再生
+- [SMTC_Windows](https://github.com/KRTirtho/smtc_windows) - システムメディア制御
 
-Melox の画面、操作、機能の実装では、以下のプロジェクトを参考にしています。すべての貢献者の皆様に感謝します。
+開発者：[Aphasia](https://github.com/kvetc)
 
-- [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - プレーヤー画面と操作の参考
-- [Halcyon](https://github.com/Kifranei/Halcyon) - プレーヤーの流れる背景とプログレスバーの光彩の参考
-- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - スマートトランジションのミックス機能の参考
-- [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - 歌詞画面と描画の参考
-
-Melox は現在も開発中です。不具合は [Issues](https://github.com/Inefy-03/Melox/issues) に報告するか、[Pull Request](https://github.com/Inefy-03/Melox/pulls) を送ってください。
+[GPL-3.0](./LICENSE) ライセンスで公開しています。

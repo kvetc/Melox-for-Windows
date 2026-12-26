@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <?define MeloxResourceDir="../../../src/main/installer"?>
+  <Fragment>
+    <WixVariable Id="WixUICostingPopupOptOut" Value="1" Overridable="yes" />
+    <Binary Id="WixUI_Bmp_Banner" SourceFile="$(var.MeloxResourceDir)/banner.bmp" />
+    <Binary Id="WixUI_Bmp_Dialog" SourceFile="$(var.MeloxResourceDir)/dialog.bmp" />
+    <Binary Id="WixUI_Ico_Info" SourceFile="$(var.MeloxResourceDir)/info.ico" />
+    <Binary Id="WixUI_Ico_Exclam" SourceFile="$(var.MeloxResourceDir)/exclam.ico" />
+    <Binary Id="WixUI_Bmp_Up" SourceFile="$(var.MeloxResourceDir)/up.ico" />
+    <Binary Id="WixUI_Bmp_New" SourceFile="$(var.MeloxResourceDir)/new.ico" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <Property Id="MELOX_DESKTOP_SHORTCUT" Value="1" Secure="yes" />
+    <Property Id="MELOX_START_MENU_SHORTCUT" Value="1" Secure="yes" />
+    <Property Id="MELOX_LAUNCH" Value="1" Secure="yes" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <Binary Id="MeloxFinishScript" SourceFile="$(var.MeloxResourceDir)/finish.vbs" />
+    <CustomAction Id="MeloxFinishActions" BinaryKey="MeloxFinishScript" VBScriptCall="MeloxFinish" Execute="immediate" Return="ignore" />
+    <Binary Id="MeloxPrepareScript" SourceFile="$(var.MeloxResourceDir)/prepare.vbs" />
+    <CustomAction Id="MeloxDetectInstallDir" BinaryKey="MeloxPrepareScript" VBScriptCall="MeloxDetectInstallDir" Execute="immediate" Return="ignore" />
+    <CustomAction Id="MeloxCloseRunningApp" BinaryKey="MeloxPrepareScript" VBScriptCall="MeloxCloseRunningApp" Execute="immediate" Return="check" />
+
+    <InstallExecuteSequence>
+      <Custom Action="MeloxDetectInstallDir" After="FindRelatedProducts" />
+      <Custom Action="MeloxCloseRunningApp" Before="InstallValidate">Installed OR JP_UPGRADABLE_FOUND</Custom>
+    </InstallExecuteSequence>
+
+    <UI Id="JpUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="InstallDir" />
+      <Property Id="ARPNOMODIFY" Value="1" />
+
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="CancelDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="InvalidDirDlg" />
+      <DialogRef Id="LicenseAgreementDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="VerifyReadyDlg" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="InstallDirDlg" />
+      <DialogRef Id="InstallDirNotEmptyDlg" />
+
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath" Order="3">1</Publish>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Order="4"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="LicenseAgreementDlg">NOT Installed</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">Installed AND PATCH</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="6">NOT Installed</Publish>
+      <Publish Dialog="LicenseAgreementDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg">1</Publish>
+      <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg">LicenseAccepted = "1"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="6">NOT Installed</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="WixUIValidatePath" Order="2">NOT WIXUI_DONTVALIDATEPATH</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SpawnDialog" Value="InvalidDirDlg" Order="3"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="4">WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="1">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2">Installed AND NOT PATCH</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">Installed AND PATCH</Publish>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+
+      <Dialog Id="MeloxExitDialog" Width="370" Height="270" Title="[ProductName] 安装">
+        <Control Id="Finish" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="完成">
+          <Publish Event="DoAction" Value="MeloxFinishActions">1</Publish>
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Disabled="yes" Text="取消" />
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="!(loc.ExitDialogBitmap)" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Disabled="yes" Text="上一步" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Description" Type="Text" X="135" Y="70" Width="220" Height="35" Transparent="yes" NoPrefix="yes" Text="Melox for Windows 已成功安装。请选择接下来的操作。" />
+        <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="30" Transparent="yes" NoPrefix="yes" Text="安装完成" />
+        <Control Id="DesktopShortcut" Type="CheckBox" X="135" Y="120" Width="220" Height="20" Property="MELOX_DESKTOP_SHORTCUT" CheckBoxValue="1" Text="添加到桌面" />
+        <Control Id="StartMenuShortcut" Type="CheckBox" X="135" Y="145" Width="220" Height="20" Property="MELOX_START_MENU_SHORTCUT" CheckBoxValue="1" Text="添加到开始菜单" />
+        <Control Id="LaunchApplication" Type="CheckBox" X="135" Y="170" Width="220" Height="20" Property="MELOX_LAUNCH" CheckBoxValue="1" Text="启动 Melox for Windows" />
+      </Dialog>
+
+      <InstallUISequence>
+        <Custom Action="MeloxDetectInstallDir" After="FindRelatedProducts" />
+        <Custom Action="MeloxCloseRunningApp" After="MeloxDetectInstallDir">Installed OR JP_UPGRADABLE_FOUND</Custom>
+        <Show Dialog="MeloxExitDialog" OnExit="success" Overridable="yes" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="MeloxExitDialog" OnExit="success" Overridable="yes" />
+      </AdminUISequence>
+    </UI>
+  </Fragment>
+</Wix>

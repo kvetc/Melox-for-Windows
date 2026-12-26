@@ -1,107 +1,42 @@
-<div align="center">
+# Melox for Windows
 
-<img src="assets/Melox-icon.png" alt="Melox app icon" width="96"><br>
+A Windows local music player built with Compose Multiplatform, Miuix, Rust, and VLC.
 
-# [Melox](https://github.com/Inefy-03/Melox)
-
-#### An Android local music player based on <a href="https://github.com/compose-miuix-ui/miuix">Miuix</a>
-
-![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat&logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.13.0-blue?style=flat)
-![Miuix](https://img.shields.io/badge/Miuix-0.9.5--rc06-4F6BED?style=flat)
-![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-4F6BED?style=flat)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-9.1-4F6BED?style=flat)
-
-Language: [中文](./README.md) | **English** | [日本語](./README.ja.md)
-
-</div>
-
----
+[中文](./README.md) | **English** | [日本語](./README.ja.md)
 
 ## Overview
 
-Melox is an Android local music player built with Jetpack Compose, Miuix, and AndroidX Media3. Parts of its interface closely follow the design of HyperOS system apps.
+This project brings the interface and interaction ideas of [Melox](https://github.com/Inefy-03/Melox) to Windows. It is an independent implementation, not an official Windows release of Melox.
 
-## Screenshots
-
-### Main screens
-<table>
-  <tr>
-    <td><img src="./screenshot/1.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/2.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/3.png" width="200" alt="03"></td>
-    <td><img src="./screenshot/4.png" width="200" alt="04"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/5.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/6.png" width="200" alt="06"></td>
-    <td><img src="./screenshot/7.png" width="200" alt="07"></td>
-    <td><img src="./screenshot/8.png" width="200" alt="08"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/9.png" width="200" alt="09"></td>
-    <td><img src="./screenshot/10.png" width="200" alt="10"></td>
-    <td><img src="./screenshot/11.png" width="200" alt="11"></td>
-    <td><img src="./screenshot/12.png" width="200" alt="12"></td>
-  </tr>
-</table>
-
-### Player and lyrics
-
-<table>
-  <tr>
-    <td><img src="./screenshot/13.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/14.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/15.png" width="200" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/16.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/17.png" width="200" alt="04"></td>
-    <td><img src="./screenshot/18.png" width="200" alt="06"></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./screenshot/19.jpg" width="400" alt="01"></td>
-    <td><img src="./screenshot/20.jpg" width="400" alt="02"></td>
-    <td><img src="./screenshot/21.jpg" width="400" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/22.jpg" width="400" alt="04"></td>
-    <td><img src="./screenshot/23.jpg" width="400" alt="05"></td>
-    <td><img src="./screenshot/24.jpg" width="400" alt="06"></td>
-  </tr>
-</table>
-
-
+Features include a responsive Miuix music library, playlists and queue management, LRC/TTML lyrics with word-level highlighting, and a native desktop lyrics window with multiple card styles, long-text scrolling, per-monitor DPI, pause/fullscreen hiding, and mouse pass-through.
 
 ## Requirements
 
-- Android 9 (API 28) or later
-- Liquid glass and other runtime visual effects require Android 13 or later
+- 64-bit Windows 10 or Windows 11
+- The MSI package includes Java, VLC, and all required runtime components
+- Supports common local audio formats including MP3, FLAC, WAV, AAC, ALAC, M4A, MP4, OGG, and Opus
 
-## Supported formats and permissions
+## Build
 
-- Supports common local audio formats such as AAC, ALAC, FLAC, M4A, MP3, MP4, and WAV
-- The first scan requires music access: “Music and audio” on Android 13 or later, or storage read access on Android 12 and earlier
-- When a custom folder is selected, grant access to that folder and its subdirectories through the system folder picker
-- Current APKs are provided for `arm64-v8a` only
+Requirements: JDK 21, Rust stable with MSVC, Visual Studio 2022 C++ Build Tools, and the Windows SDK.
 
-## Download and install
+The build script uses toolchain paths under `D:\Android`. Adjust those paths in `windows/build.gradle.kts` for your environment, then run:
 
-- Download: [Releases](https://github.com/Inefy-03/Melox/releases) | [Telegram](https://t.me/MeloxPlayer)
+```bash
+cd windows
+../gradlew test packageMsi
+```
 
-## Credits
+The MSI is written to `windows/build/compose/binaries/main/msi/`. The build downloads and trims VLC, and compiles the Rust desktop lyrics component automatically.
 
+## Acknowledgements
+
+- [Melox](https://github.com/Inefy-03/Melox) - original design and functionality reference
 - [Miuix](https://github.com/compose-miuix-ui/miuix) - UI components and design system
-- [AndroidX Media3](https://developer.android.com/media/media3) - local playback and system media sessions
+- [Lyrics UpFront](https://github.com/ijuice-j/lyrics-upfront) - native desktop lyrics foundation
+- [VLC](https://www.videolan.org/vlc/) / [vlcj](https://github.com/caprica/vlcj) - audio playback
+- [SMTC_Windows](https://github.com/KRTirtho/smtc_windows) - system media controls
 
-Melox's interface, interaction logic, and features draw on the following projects. Thank you to all contributors:
+Developer: [Aphasia](https://github.com/kvetc)
 
-- [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - player interface and interaction reference
-- [Halcyon](https://github.com/Kifranei/Halcyon) - flowing player background and progress bar glow reference
-- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - smart transition mixing reference
-- [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - lyrics interface and rendering reference
-
-Melox is under active development. Report issues through [Issues](https://github.com/Inefy-03/Melox/issues) or submit a [Pull Request](https://github.com/Inefy-03/Melox/pulls)
+Licensed under [GPL-3.0](./LICENSE).

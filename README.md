@@ -1,113 +1,57 @@
+# Melox for Windows
 
-<div align="center">
+一个基于 Compose Multiplatform、Miuix、Rust 和 VLC 的 Windows 本地音乐播放器。
 
-<img src="assets/Melox-icon.png" alt="Melox 应用图标" width="96"><br>
-
-# [Melox](https://github.com/Inefy-03/Melox)
-
-#### 一个基于  <a href="https://github.com/compose-miuix-ui/miuix">Miuix</a> 的 Android 本地音乐播放器</strong>
-
-![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat&logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-1.13.0-blue?style=flat)
-![Miuix](https://img.shields.io/badge/Miuix-0.9.5--rc06-4F6BED?style=flat)
-![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-4F6BED?style=flat)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-9.1-4F6BED?style=flat)
-
-Language: **中文** | [English](./README.en.md) | [日本語](./README.ja.md)
-
-</div>
-
----
-
-## 个人微调版说明
-
-本仓库于 2026-12-18 基于 [Inefy-03/Melox 2.0.1](https://github.com/Inefy-03/Melox/releases/tag/2.0.1) 创建，包含独立应用包名、上游稳定版跟进以及自动化构建和发布改造。修改版继续遵循原项目的 [GPL-3.0 许可证](./LICENSE)。
+**中文** | [English](./README.en.md) | [日本語](./README.ja.md)
 
 ## 项目简介
 
-Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Android 本地音乐播放器，部分界面精仿HyperOS系统应用。
+本项目以 [Melox](https://github.com/Inefy-03/Melox) 的界面与交互为参考，为 Windows 提供本地音乐播放、音乐库管理和歌词显示功能。它不是 Melox 的官方 Windows 版本。
 
-## 软件界面预览
+主要功能：
 
-### 主要页面
-<table>
-  <tr>
-    <td><img src="./screenshot/1.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/2.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/3.png" width="200" alt="03"></td>
-    <td><img src="./screenshot/4.png" width="200" alt="04"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/5.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/6.png" width="200" alt="06"></td>
-    <td><img src="./screenshot/7.png" width="200" alt="07"></td>
-    <td><img src="./screenshot/8.png" width="200" alt="08"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/9.png" width="200" alt="09"></td>
-    <td><img src="./screenshot/10.png" width="200" alt="10"></td>
-    <td><img src="./screenshot/11.png" width="200" alt="11"></td>
-    <td><img src="./screenshot/12.png" width="200" alt="12"></td>
-  </tr>
-</table>
-
-### 播放页与歌词
-
-<table>
-  <tr>
-    <td><img src="./screenshot/13.png" width="200" alt="01"></td>
-    <td><img src="./screenshot/14.png" width="200" alt="02"></td>
-    <td><img src="./screenshot/15.png" width="200" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/16.png" width="200" alt="05"></td>
-    <td><img src="./screenshot/17.png" width="200" alt="04"></td>
-    <td><img src="./screenshot/18.png" width="200" alt="06"></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td><img src="./screenshot/19.jpg" width="400" alt="01"></td>
-    <td><img src="./screenshot/20.jpg" width="400" alt="02"></td>
-    <td><img src="./screenshot/21.jpg" width="400" alt="03"></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/22.jpg" width="400" alt="04"></td>
-    <td><img src="./screenshot/23.jpg" width="400" alt="05"></td>
-    <td><img src="./screenshot/24.jpg" width="400" alt="06"></td>
-  </tr>
-</table>
-
-
+- 本地音乐扫描、播放队列、歌单、专辑、艺术家和文件夹管理。
+- 手机、平板和桌面尺寸的响应式 Miuix 界面，以及玻璃、流光和模糊效果。
+- LRC、TTML、逐字歌词、翻译和播放页动态歌词。
+- 原生桌面歌词，支持透明/深色/浅色卡片、逐字高亮、长歌词横向滚动、多显示器 DPI、暂停/全屏隐藏和鼠标穿透。
+- 托盘、系统媒体控制、任务栏按钮、单实例和后台播放。
 
 ## 运行要求
 
-- Android 9（API 28）或更高版本
-- 液态玻璃等运行时视觉效果需要 Android 13+
+- Windows 10 或 Windows 11（64 位）
+- 使用 MSI 安装包时无需另行安装 Java、VLC 或其他运行组件
+- 支持 MP3、FLAC、WAV、AAC、ALAC、M4A、MP4、OGG、Opus 等常见本地音频格式
 
-## 支持格式与权限
+## 构建
 
-- 支持 AAC、ALAC、FLAC、M4A、MP3、MP4、WAV等常见本地音频格式
-- 首次扫描需授予音乐读取权限：Android 13 及以上为“音乐和音频”，Android 12 及以下为存储读取权限
-- 使用自定义文件夹时，需通过系统文件夹选择器授予目标文件夹及其子目录的访问权限
-- 当前 APK 仅提供 `arm64-v8a`
+构建环境：
 
-## 下载与安装
+- JDK 21
+- Rust stable（MSVC 工具链）
+- Visual Studio 2022 C++ Build Tools 和 Windows SDK
+- 项目使用 `D:\Android` 下的 JDK、Cargo、Rustup 和 MSVC 路径；其他环境请先修改 `windows/build.gradle.kts` 中对应路径
 
-- 下载地址：[Releases](https://github.com/Inefy-03/Melox/releases) ｜ [Telegram](https://t.me/MeloxPlayer)
+执行：
 
-## 致谢
+```bash
+cd windows
+../gradlew test packageMsi
+```
 
+MSI 输出到 `windows/build/compose/binaries/main/msi/`。VLC 运行库会由构建脚本下载并裁剪，桌面歌词组件会由 Cargo 自动编译并一并打包。
+
+## 开源致谢
+
+- [Melox](https://github.com/Inefy-03/Melox) - 原始界面与功能参考
 - [Miuix](https://github.com/compose-miuix-ui/miuix) - UI 组件与设计体系
-- [AndroidX Media3](https://developer.android.com/media/media3) - 本地媒体播放与系统媒体会话
+- [Lyrics UpFront](https://github.com/ijuice-j/lyrics-upfront) - 原生桌面歌词组件基础
+- [VLC](https://www.videolan.org/vlc/) / [vlcj](https://github.com/caprica/vlcj) - 音频播放
+- [SMTC_Windows](https://github.com/KRTirtho/smtc_windows) - 系统媒体控制
 
-Melox 的界面、逻辑与功能实现参考了以下项目，感谢所有贡献者：
+完整第三方组件与许可见应用内“设置 → 关于应用 → 开放源代码许可”。
 
-- [Salt Player](https://github.com/Moriafly/SaltPlayerSource) - 播放器界面与交互参考
-- [Halcyon](https://github.com/Kifranei/Halcyon) - 播放页背景流光与进度条辉光参考
-- [MeiloX](https://github.com/MeiloX/MeiloX) / [Bell](https://github.com/6xingyv/bell) - 智能过渡混音功能参考
-- [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui) - 歌词界面与渲染参考
+## 开发者与许可
 
+开发者：[Aphasia](https://github.com/kvetc)
 
-Melox 仍在持续开发中，欢迎通过 [Issues](https://github.com/Inefy-03/Melox/issues) 反馈问题或提交 [Pull Request](https://github.com/Inefy-03/Melox/pulls)
+本项目基于原项目继续开发，使用 [GPL-3.0](./LICENSE) 许可证。

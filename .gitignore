@@ -32,7 +32,9 @@ __pycache__/
 # Native build output
 .externalNativeBuild/
 .cxx/
+**/target/
 scripts/
+MiSans.zip
 
 # Generated packages and reports
 artifacts/
