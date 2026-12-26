@@ -39,4 +39,6 @@ MSI は `windows/build/compose/binaries/main/msi/` に出力されます。VLC �
 
 開発者：[Aphasia](https://github.com/kvetc)
 
+Kimi K3 による開発支援。
+
 [GPL-3.0](./LICENSE) ライセンスで公開しています。

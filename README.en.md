@@ -39,4 +39,6 @@ The MSI is written to `windows/build/compose/binaries/main/msi/`. The build down
 
 Developer: [Aphasia](https://github.com/kvetc)
 
+Assisted development by Kimi K3.
+
 Licensed under [GPL-3.0](./LICENSE).

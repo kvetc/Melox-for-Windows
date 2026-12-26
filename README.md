@@ -54,4 +54,6 @@ MSI 输出到 `windows/build/compose/binaries/main/msi/`。VLC 运行库会由�
 
 开发者：[Aphasia](https://github.com/kvetc)
 
-本项目基于原项目继续开发，使用 [GPL-3.0](./LICENSE) 许可证。
+由 Kimi K3 辅助开发。
+
+本项目使用 [GPL-3.0](./LICENSE) 许可证。
