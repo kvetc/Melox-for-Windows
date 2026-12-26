@@ -16,6 +16,19 @@
 - 原生桌面歌词，支持透明/深色/浅色卡片、逐字高亮、长歌词横向滚动、多显示器 DPI、暂停/全屏隐藏和鼠标穿透。
 - 托盘、系统媒体控制、任务栏按钮、单实例和后台播放。
 
+## 界面预览
+
+<table>
+  <tr>
+    <td><img src="./screenshot/1.jpg" width="400" alt="首页"></td>
+    <td><img src="./screenshot/2.jpg" width="400" alt="歌曲列表"></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/3.jpg" width="400" alt="专辑页面"></td>
+    <td><img src="./screenshot/4.jpg" width="400" alt="播放页与歌词"></td>
+  </tr>
+</table>
+
 ## 运行要求
 
 - Windows 10 或 Windows 11（64 位）
@@ -54,6 +67,6 @@ MSI 输出到 `windows/build/compose/binaries/main/msi/`。VLC 运行库会由�
 
 开发者：[Aphasia](https://github.com/kvetc)
 
-由 Kimi K3 辅助开发。
+由 Kimi K3.1 Pro 辅助开发。
 
 本项目使用 [GPL-3.0](./LICENSE) 许可证。

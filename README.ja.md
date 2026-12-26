@@ -10,6 +10,19 @@ Compose Multiplatform、Miuix、Rust、VLC を使用した Windows 向けロー�
 
 レスポンシブな Miuix 音楽ライブラリ、歌单と再生キュー、LRC/TTML 歌詞、逐字ハイライトに対応しています。ネイティブのデスクトップ歌詞ウィンドウは、複数のカードスタイル、長文スクロール、マルチディスプレイ DPI、一時停止・全画面時の非表示、マウスパススルーに対応しています。
 
+## 画面プレビュー
+
+<table>
+  <tr>
+    <td><img src="./screenshot/1.jpg" width="400" alt="ホーム"></td>
+    <td><img src="./screenshot/2.jpg" width="400" alt="曲一覧"></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/3.jpg" width="400" alt="アルバム一覧"></td>
+    <td><img src="./screenshot/4.jpg" width="400" alt="再生画面と歌詞"></td>
+  </tr>
+</table>
+
 ## 動作要件
 
 - 64 ビット版 Windows 10 / Windows 11
@@ -39,6 +52,6 @@ MSI は `windows/build/compose/binaries/main/msi/` に出力されます。VLC �
 
 開発者：[Aphasia](https://github.com/kvetc)
 
-Kimi K3 による開発支援。
+Kimi K3.1 Pro による開発支援。
 
 [GPL-3.0](./LICENSE) ライセンスで公開しています。

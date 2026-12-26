@@ -10,6 +10,19 @@ This project brings the interface and interaction ideas of [Melox](https://githu
 
 Features include a responsive Miuix music library, playlists and queue management, LRC/TTML lyrics with word-level highlighting, and a native desktop lyrics window with multiple card styles, long-text scrolling, per-monitor DPI, pause/fullscreen hiding, and mouse pass-through.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="./screenshot/1.jpg" width="400" alt="Home"></td>
+    <td><img src="./screenshot/2.jpg" width="400" alt="Track list"></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/3.jpg" width="400" alt="Albums"></td>
+    <td><img src="./screenshot/4.jpg" width="400" alt="Player and lyrics"></td>
+  </tr>
+</table>
+
 ## Requirements
 
 - 64-bit Windows 10 or Windows 11
@@ -39,6 +52,6 @@ The MSI is written to `windows/build/compose/binaries/main/msi/`. The build down
 
 Developer: [Aphasia](https://github.com/kvetc)
 
-Assisted development by Kimi K3.
+Assisted development by Kimi K3.1 Pro.
 
 Licensed under [GPL-3.0](./LICENSE).
