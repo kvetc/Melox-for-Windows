@@ -70,6 +70,7 @@ import com.melox.player.model.Track
 import com.melox.player.settings.CloseWindowAction
 import com.melox.player.settings.PlaybackBackgroundStyle
 import com.melox.player.settings.PlaybackColorStyle
+import com.melox.player.settings.RightClickMenuStyle
 import com.melox.player.settings.ThemeMode
 import com.melox.player.settings.TrackTransitionMode
 import com.melox.player.settings.normalizePlaybackSpeed
@@ -109,7 +110,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.0.0"
+private const val APP_VERSION = "1.0.6"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)
@@ -519,6 +520,19 @@ private fun AppearanceSettingsPage(controller: AppController, state: AppUiState,
                         steps = 5,
                         onValueChange = {
                             controller.updateSettings(state.settings.copy(displayScalePercent = it.roundToInt()))
+                        },
+                    )
+                }
+            }
+            item { GroupTitle("菜单") }
+            item {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                    SettingsDropdownPreference(
+                        title = "右键菜单样式",
+                        entries = RightClickMenuStyle.entries.map { it to it.title },
+                        selected = state.settings.rightClickMenuStyle,
+                        onSelected = { style ->
+                            controller.updateSettings(state.settings.copy(rightClickMenuStyle = style))
                         },
                     )
                 }

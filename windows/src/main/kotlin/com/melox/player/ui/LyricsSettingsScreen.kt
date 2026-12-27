@@ -329,19 +329,25 @@ fun DesktopLyricsSettingsPage(controller: AppController, state: AppUiState, wide
                 }
             }
             item {
-                Button(
-                    onClick = {
-                        controller.updateSettings(
-                            state.settings.copy(
-                                desktopLyrics = DesktopLyricsSettings(enabled = settings.enabled),
-                            ),
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    minHeight = 46.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                AnimatedVisibility(
+                    visible = settings.enabled,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Text("恢复默认")
+                    Button(
+                        onClick = {
+                            controller.updateSettings(
+                                state.settings.copy(
+                                    desktopLyrics = DesktopLyricsSettings(enabled = settings.enabled),
+                                ),
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(),
+                        minHeight = 46.dp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                    ) {
+                        Text("恢复默认")
+                    }
                 }
             }
         }

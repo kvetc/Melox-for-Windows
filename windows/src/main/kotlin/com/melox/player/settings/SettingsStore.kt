@@ -78,6 +78,7 @@ private const val KEY_DESKTOP_LYRICS_Y = "lyrics.desktop.y"
 private const val KEY_DESKTOP_LYRICS_W = "lyrics.desktop.w"
 private const val KEY_DESKTOP_LYRICS_H = "lyrics.desktop.h"
 private const val KEY_DESKTOP_LYRICS_GEOMETRY_VERSION = "lyrics.desktop.geometry.version"
+private const val KEY_RIGHT_CLICK_MENU_STYLE = "menu.right.click.style"
 
 enum class DesktopLyricsAlignment(val title: String, val wireValue: String) {
     LEFT("靠左", "left"),
@@ -119,6 +120,18 @@ data class DesktopLyricsSettings(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+enum class RightClickMenuStyle(val title: String) {
+    AUTO("自动"),
+    PREFER_SHEET("优先使用底部抽屉"),
+    PREFER_CONTEXT("优先使用右键菜单"),
+}
+
+internal fun shouldUseRightClickMenu(style: RightClickMenuStyle, wide: Boolean): Boolean = when (style) {
+    RightClickMenuStyle.AUTO -> wide
+    RightClickMenuStyle.PREFER_SHEET -> false
+    RightClickMenuStyle.PREFER_CONTEXT -> true
+}
+
 enum class CloseWindowAction(val title: String) {
     MINIMIZE_TO_TRAY("最小化到托盘"),
     MINIMIZE_TO_TRAY_AND_PAUSE("最小化到托盘并暂停播放"),
@@ -156,6 +169,7 @@ data class AppSettings(
     val blurEnabled: Boolean = true,
     val immersiveMode: Boolean = false,
     val displayScalePercent: Int = 100,
+    val rightClickMenuStyle: RightClickMenuStyle = RightClickMenuStyle.AUTO,
     val defaultHome: String = "HOME",
     val refreshLibraryOnStart: Boolean = true,
     val skipShortAudio: Boolean = false,
@@ -172,9 +186,9 @@ data class AppSettings(
     val autoExtendSleepTimer: Boolean = false,
     val lyricFontScale: Float = 1f,
     val autoLyricSize: Boolean = true,
-    val lyricFontWeight: Int = 400,
+    val lyricFontWeight: Int = 600,
     val lyricAnimationMode: LyricAnimationMode = LyricAnimationMode.CURRENT_LINE,
-    val lyricBlurEnabled: Boolean = false,
+    val lyricBlurEnabled: Boolean = true,
     val lyricLongNoteGlowEnabled: Boolean = true,
     val lyricAdvanceEnabled: Boolean = false,
     val showLyricsTranslation: Boolean = true,
@@ -255,6 +269,9 @@ internal fun settingsFromProperties(properties: Properties): AppSettings {
         blurEnabled = properties.getProperty(KEY_BLUR_ENABLED, "true").toBoolean(),
         immersiveMode = properties.getProperty(KEY_IMMERSIVE_MODE, "false").toBoolean(),
         displayScalePercent = normalizeDisplayScalePercent(properties.getProperty(KEY_DISPLAY_SCALE)?.toIntOrNull() ?: 100),
+        rightClickMenuStyle = runCatching {
+            RightClickMenuStyle.valueOf(properties.getProperty(KEY_RIGHT_CLICK_MENU_STYLE).orEmpty())
+        }.getOrDefault(RightClickMenuStyle.AUTO),
         defaultHome = properties.getProperty(KEY_DEFAULT_HOME, "HOME"),
         refreshLibraryOnStart = properties.getProperty(KEY_REFRESH_ON_START, "true").toBoolean(),
         skipShortAudio = properties.getProperty(KEY_SKIP_SHORT_AUDIO, "false").toBoolean(),
@@ -275,11 +292,11 @@ internal fun settingsFromProperties(properties: Properties): AppSettings {
         autoExtendSleepTimer = properties.getProperty(KEY_AUTO_EXTEND_SLEEP_TIMER, "false").toBoolean(),
         lyricFontScale = normalizeLyricFontScale(properties.getProperty(KEY_LYRIC_FONT_SCALE)?.toFloatOrNull() ?: 1f),
         autoLyricSize = properties.getProperty(KEY_AUTO_LYRIC_SIZE, "true").toBoolean(),
-        lyricFontWeight = normalizeLyricFontWeight(properties.getProperty(KEY_LYRIC_FONT_WEIGHT)?.toIntOrNull() ?: 400),
+        lyricFontWeight = normalizeLyricFontWeight(properties.getProperty(KEY_LYRIC_FONT_WEIGHT)?.toIntOrNull() ?: 600),
         lyricAnimationMode = runCatching {
             LyricAnimationMode.valueOf(properties.getProperty(KEY_LYRIC_ANIMATION_MODE).orEmpty())
         }.getOrDefault(LyricAnimationMode.CURRENT_LINE),
-        lyricBlurEnabled = properties.getProperty(KEY_LYRIC_BLUR, "false").toBoolean(),
+        lyricBlurEnabled = properties.getProperty(KEY_LYRIC_BLUR, "true").toBoolean(),
         lyricLongNoteGlowEnabled = properties.getProperty(KEY_LYRIC_LONG_NOTE_GLOW, "true").toBoolean(),
         lyricAdvanceEnabled = properties.getProperty(KEY_LYRIC_ADVANCE, "false").toBoolean(),
         showLyricsTranslation = properties.getProperty(KEY_SHOW_LYRICS_TRANSLATION, "true").toBoolean(),
@@ -363,6 +380,7 @@ internal fun AppSettings.toProperties(): Properties = Properties().apply {
     setProperty(KEY_BLUR_ENABLED, blurEnabled.toString())
     setProperty(KEY_IMMERSIVE_MODE, immersiveMode.toString())
     setProperty(KEY_DISPLAY_SCALE, normalizeDisplayScalePercent(displayScalePercent).toString())
+    setProperty(KEY_RIGHT_CLICK_MENU_STYLE, rightClickMenuStyle.name)
     setProperty(KEY_DEFAULT_HOME, defaultHome)
     setProperty(KEY_REFRESH_ON_START, refreshLibraryOnStart.toString())
     setProperty(KEY_SKIP_SHORT_AUDIO, skipShortAudio.toString())

@@ -23,6 +23,18 @@ fun choosePlaylistImport(initialDirectory: Path): Path? = chooseWithWindowsFileD
     filterPattern = "*.m3u8;*.m3u;*.txt",
 )
 
+fun chooseArtworkSave(title: String, extension: String, initialDirectory: Path): Path? {
+    val safeName = safeArtworkFileName(title)
+    return chooseWithWindowsFileDialog(
+        title = "保存封面",
+        initialDirectory = initialDirectory,
+        filterName = "${extension.uppercase()} 图片",
+        filterPattern = "*.$extension",
+        defaultFileName = "$safeName.$extension",
+        defaultExtension = extension,
+    )
+}
+
 fun choosePlaylistExport(name: String, format: PlaylistFileFormat, initialDirectory: Path): Path? {
     val safeName = name.replace('/', '_').replace('\\', '_').replace('\n', ' ').replace('\r', ' ')
     return chooseWithWindowsFileDialog(

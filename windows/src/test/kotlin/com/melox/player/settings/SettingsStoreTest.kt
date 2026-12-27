@@ -46,6 +46,7 @@ class SettingsStoreTest {
                 previousTrackRestarts = true,
                 startPlaybackFromBeginning = true,
                 displayScalePercent = 115,
+                rightClickMenuStyle = RightClickMenuStyle.PREFER_CONTEXT,
                 closeWindowAction = CloseWindowAction.MINIMIZE_TO_TRAY_AND_PAUSE,
                 sleepTimerSeconds = 3_723,
                 autoExtendSleepTimer = true,
@@ -114,6 +115,7 @@ class SettingsStoreTest {
         assertEquals(true, restored.previousTrackRestarts)
         assertEquals(true, restored.startPlaybackFromBeginning)
         assertEquals(115, restored.displayScalePercent)
+        assertEquals(RightClickMenuStyle.PREFER_CONTEXT, restored.rightClickMenuStyle)
         assertEquals(CloseWindowAction.MINIMIZE_TO_TRAY_AND_PAUSE, restored.closeWindowAction)
         assertEquals(3_723, restored.sleepTimerSeconds)
         assertEquals(true, restored.autoExtendSleepTimer)
@@ -178,5 +180,21 @@ class SettingsStoreTest {
         assertEquals(150, retained.height)
         assertEquals(120, retained.x)
         assertEquals(240, retained.y)
+    }
+
+    @Test
+    fun lyricDefaultsUseWeight600AndEnableBlur() {
+        val settings = settingsFromProperties(java.util.Properties())
+        assertEquals(600, settings.lyricFontWeight)
+        assertEquals(true, settings.lyricBlurEnabled)
+    }
+
+    @Test
+    fun automaticMenuStyleFollowsWindowWidth() {
+        assertEquals(RightClickMenuStyle.AUTO, settingsFromProperties(java.util.Properties()).rightClickMenuStyle)
+        assertEquals(false, shouldUseRightClickMenu(RightClickMenuStyle.AUTO, wide = false))
+        assertEquals(true, shouldUseRightClickMenu(RightClickMenuStyle.AUTO, wide = true))
+        assertEquals(false, shouldUseRightClickMenu(RightClickMenuStyle.PREFER_SHEET, wide = true))
+        assertEquals(true, shouldUseRightClickMenu(RightClickMenuStyle.PREFER_CONTEXT, wide = false))
     }
 }

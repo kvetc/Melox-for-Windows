@@ -6,6 +6,9 @@ import com.sun.jna.WString
 import com.sun.jna.platform.win32.WinNT
 import com.sun.jna.win32.StdCallLibrary
 import java.io.Closeable
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
@@ -18,33 +21,44 @@ private interface SingleInstanceNative : StdCallLibrary {
     fun CloseHandle(handle: WinNT.HANDLE): Boolean
 }
 
-internal class SingleInstanceManager : Closeable {
+internal class SingleInstanceManager(
+    private val instanceNamespace: String = System.getenv("MELOX_INSTANCE_NAMESPACE")
+        ?.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty(),
+    private val requestDirectory: Path = Path.of(
+        System.getProperty("java.io.tmpdir"),
+        "Melox for Windows",
+        "instance-requests${instanceNamespace.replace(Regex("[^A-Za-z0-9_-]"), "_")}",
+    ),
+) : Closeable {
     private val native = Native.load("kernel32", SingleInstanceNative::class.java)
     private val lock = Any()
-    private val instanceNamespace = System.getenv("MELOX_INSTANCE_NAMESPACE")?.takeIf(String::isNotBlank)?.let { "-$it" }.orEmpty()
     private var mutex: WinNT.HANDLE? = null
     private var event: WinNT.HANDLE? = null
     private var listener: Thread? = null
     @Volatile private var running = true
     private var pendingActivation = false
+    private val pendingPaths = mutableListOf<Path>()
 
-    var onActivate: (() -> Unit)? = null
+    var onActivate: ((List<Path>) -> Unit)? = null
         set(value) {
             val action = synchronized(lock) {
                 field = value
                 if (value != null && pendingActivation) {
                     pendingActivation = false
-                    value
+                    val paths = pendingPaths.toList()
+                    pendingPaths.clear()
+                    value to paths
                 } else {
                     null
                 }
             }
-            action?.let { SwingUtilities.invokeLater(it) }
+            action?.let { (callback, paths) -> SwingUtilities.invokeLater { callback(paths) } }
         }
 
-    fun acquire(): Boolean {
+    fun acquire(paths: List<Path> = emptyList()): Boolean {
         val createdMutex = requireNotNull(native.CreateMutexW(null, true, WString(MUTEX_NAME + instanceNamespace)))
         if (Native.getLastError() == ERROR_ALREADY_EXISTS) {
+            sendOpenRequest(paths)
             native.CreateEventW(null, false, false, WString(EVENT_NAME + instanceNamespace))?.let {
                 native.SetEvent(it)
                 native.CloseHandle(it)
@@ -58,6 +72,17 @@ internal class SingleInstanceManager : Closeable {
         return true
     }
 
+    private fun sendOpenRequest(paths: List<Path>) {
+        if (paths.isEmpty()) return
+        runCatching {
+            Files.createDirectories(requestDirectory)
+            Files.write(
+                requestDirectory.resolve("${UUID.randomUUID()}.request"),
+                paths.map { it.toAbsolutePath().normalize().toString() },
+            )
+        }
+    }
+
     private fun listen() {
         val currentEvent = event ?: return
         while (running) {
@@ -67,17 +92,42 @@ internal class SingleInstanceManager : Closeable {
         }
     }
 
+    private fun consumeOpenRequests(): List<Path> {
+        if (!Files.isDirectory(requestDirectory)) return emptyList()
+        val requests = runCatching {
+            Files.list(requestDirectory).use { files ->
+                files.filter { it.fileName.toString().endsWith(".request") }.sorted().toList()
+            }
+        }.getOrDefault(emptyList())
+        return requests.flatMap { request ->
+            runCatching {
+                val paths = Files.readAllLines(request).mapNotNull { line ->
+                    runCatching { Path.of(line) }.getOrNull()
+                }
+                Files.deleteIfExists(request)
+                paths
+            }.getOrDefault(emptyList())
+        }
+    }
+
     private fun requestActivation() {
+        val paths = consumeOpenRequests()
         val action = synchronized(lock) {
+            pendingPaths.addAll(paths)
             val callback = onActivate
             if (callback == null) {
                 pendingActivation = true
                 null
             } else {
-                callback
+                val requestedPaths = pendingPaths.toList()
+                pendingPaths.clear()
+                pendingActivation = false
+                callback to requestedPaths
             }
         }
-        action?.let { SwingUtilities.invokeLater(it) }
+        action?.let { (callback, requestedPaths) ->
+            SwingUtilities.invokeLater { callback(requestedPaths) }
+        }
     }
 
     override fun close() {

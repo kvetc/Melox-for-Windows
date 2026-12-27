@@ -41,6 +41,7 @@ class WindowsNativeFrameTest {
             )
             Thread.sleep(200)
             assertEquals(maximized.values(), nativeBounds(frame).values())
+            assertTrue(nativeHitTest(frame, maximized.left + 1, maximized.top + 1) !in HTLEFT..HTBOTTOMRIGHT)
 
             manager.toggleMaximize()
             Thread.sleep(250)
@@ -55,6 +56,7 @@ class WindowsNativeFrameTest {
             val info = WinUser.MONITORINFO()
             User32.INSTANCE.GetMonitorInfo(monitor, info)
             assertEquals(info.rcMonitor.values(), nativeBounds(frame).values())
+            assertTrue(nativeHitTest(frame, info.rcMonitor.left + 1, info.rcMonitor.top + 1) !in HTLEFT..HTBOTTOMRIGHT)
 
             manager.toggleFullScreen()
             Thread.sleep(350)
@@ -67,6 +69,13 @@ class WindowsNativeFrameTest {
 
     private fun WinDef.RECT.values() = listOf(left, top, right, bottom)
 
+    private fun nativeHitTest(frame: Frame, x: Int, y: Int): Int = User32.INSTANCE.SendMessage(
+        WinDef.HWND(Native.getWindowPointer(frame)),
+        WM_NCHITTEST,
+        WinDef.WPARAM(0),
+        WinDef.LPARAM((x and 0xFFFF).toLong() or (y.toLong() shl 16)),
+    ).toInt()
+
     private fun nativeBounds(frame: Frame): WinDef.RECT {
         val rect = WinDef.RECT()
         User32.INSTANCE.GetWindowRect(WinDef.HWND(Native.getWindowPointer(frame)), rect)
@@ -76,6 +85,9 @@ class WindowsNativeFrameTest {
     private companion object {
         const val WM_SYSCOMMAND = 0x0112
         const val SC_SIZE = 0xF000
+        const val WM_NCHITTEST = 0x0084
+        const val HTLEFT = 10
+        const val HTBOTTOMRIGHT = 17
         const val MONITOR_DEFAULTTONEAREST = 2
     }
 }

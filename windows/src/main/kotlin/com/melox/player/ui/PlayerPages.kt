@@ -284,14 +284,20 @@ private fun WidePlayerContent(
                 Spacer(Modifier.height(12.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val artworkSize = minOf(preferredArtworkSize, maxHeight - 48.dp).coerceAtLeast(0.dp)
-                    MiniPlayerArtwork(
-                        track,
-                        state.trackChangeDirection,
-                        Modifier.width(artworkSize + 12.dp).height(artworkSize + 12.dp),
-                        contentPadding = artworkPadding,
-                        circular = state.settings.circularArtwork,
-                        resolution = ArtworkResolution.PLAYER,
-                    )
+                    ArtworkContextMenuArea(
+                        track = track,
+                        initialDirectory = state.settings.musicFolder,
+                        modifier = Modifier.width(artworkSize + 12.dp).height(artworkSize + 12.dp),
+                    ) {
+                        MiniPlayerArtwork(
+                            track,
+                            state.trackChangeDirection,
+                            Modifier.fillMaxSize(),
+                            contentPadding = artworkPadding,
+                            circular = state.settings.circularArtwork,
+                            resolution = ArtworkResolution.PLAYER,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 PlayerControls(
@@ -455,9 +461,9 @@ private fun NarrowPlayerContent(
                     modifier = Modifier.playerPagerGestures(pagerState, pagerScope)
                         .playerChromeVisibility(!state.settings.immersiveMode),
                 )
-                MiniPlayerArtwork(
-                    track,
-                    state.trackChangeDirection,
+                ArtworkContextMenuArea(
+                    track = track,
+                    initialDirectory = state.settings.musicFolder,
                     modifier = Modifier.playerPagerGestures(
                         pagerState,
                         pagerScope,
@@ -467,10 +473,16 @@ private fun NarrowPlayerContent(
                             }
                         },
                     ),
-                    contentPadding = artworkPadding * (1f - progress),
-                    circular = state.settings.circularArtwork,
-                    resolution = ArtworkResolution.PLAYER,
-                )
+                ) {
+                    MiniPlayerArtwork(
+                        track,
+                        state.trackChangeDirection,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = artworkPadding * (1f - progress),
+                        circular = state.settings.circularArtwork,
+                        resolution = ArtworkResolution.PLAYER,
+                    )
+                }
             },
         ) { measurables, _ ->
             val widthPx = width.roundToPx()

@@ -1,5 +1,6 @@
 package com.melox.player
 
+import com.sun.jna.Function
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
@@ -19,12 +20,16 @@ internal class SystemTrayController(
     private val onTogglePlayback: () -> Unit,
     private val onPrevious: () -> Unit,
     private val onNext: () -> Unit,
+    private val onToggleDesktopLyrics: () -> Unit,
+    private val onToggleDesktopLyricsLock: () -> Unit,
     private val onExit: () -> Unit,
 ) {
     private val shell = Native.load("shell32", ShellTrayLibrary::class.java)
     private val iconLibrary = Native.load("user32", TrayIconImageLibrary::class.java)
     private var windowVisible = true
     private var playing = false
+    private var desktopLyricsEnabled = false
+    private var desktopLyricsLocked = false
     private var added = false
     private var iconHandle: Pointer? = null
     private var iconFile: Path? = null
@@ -35,6 +40,8 @@ internal class SystemTrayController(
         onTogglePlayback = onTogglePlayback,
         onPrevious = onPrevious,
         onNext = onNext,
+        onToggleDesktopLyrics = onToggleDesktopLyrics,
+        onToggleDesktopLyricsLock = onToggleDesktopLyricsLock,
         onExit = onExit,
     )
 
@@ -46,7 +53,9 @@ internal class SystemTrayController(
         runCatching {
             nativeWindow.trayIconMessage = TRAY_MESSAGE
             nativeWindow.onTrayIconClick = { onShowWindow() }
-            nativeWindow.onTrayIconRightClick = { nativeMenu.show(windowVisible, playing) }
+            nativeWindow.onTrayIconRightClick = {
+                nativeMenu.show(windowVisible, playing, desktopLyricsEnabled, desktopLyricsLocked)
+            }
             val iconData = NotifyIconData()
             iconData.window = WinDef.HWND(Native.getWindowPointer(window))
             iconData.id = TRAY_ICON_ID
@@ -82,6 +91,11 @@ internal class SystemTrayController(
 
     fun setWindowVisible(visible: Boolean) {
         windowVisible = visible
+    }
+
+    fun setDesktopLyricsState(enabled: Boolean, locked: Boolean) {
+        desktopLyricsEnabled = enabled
+        desktopLyricsLocked = locked
     }
 
     fun setTrackTitle(title: String?) {
@@ -194,14 +208,32 @@ private class NativeTrayMenu(
     private val onTogglePlayback: () -> Unit,
     private val onPrevious: () -> Unit,
     private val onNext: () -> Unit,
+    private val onToggleDesktopLyrics: () -> Unit,
+    private val onToggleDesktopLyricsLock: () -> Unit,
     private val onExit: () -> Unit,
 ) {
     private val user32 = Native.load("user32", NativeMenuLibrary::class.java)
 
-    fun show(windowVisible: Boolean, playing: Boolean) {
+    fun show(windowVisible: Boolean, playing: Boolean, desktopLyricsEnabled: Boolean, desktopLyricsLocked: Boolean) {
+        val owner = WinDef.HWND(Native.getWindowPointer(window))
+        WindowsMenuTheme.enableFor(owner)
         val menu = user32.CreatePopupMenu() ?: return
         try {
             user32.AppendMenuW(menu, MF_STRING, COMMAND_WINDOW, WString(if (windowVisible) "隐藏窗口" else "显示窗口"))
+            user32.AppendMenuW(menu, MF_SEPARATOR, 0L, null)
+            user32.AppendMenuW(
+                menu,
+                MF_STRING or if (desktopLyricsEnabled) MF_CHECKED else MF_UNCHECKED,
+                COMMAND_DESKTOP_LYRICS,
+                WString("桌面歌词"),
+            )
+            user32.AppendMenuW(
+                menu,
+                MF_STRING or if (desktopLyricsLocked) MF_CHECKED else MF_UNCHECKED,
+                COMMAND_DESKTOP_LYRICS_LOCK,
+                WString("固定桌面歌词"),
+            )
+            user32.AppendMenuW(menu, MF_SEPARATOR, 0L, null)
             user32.AppendMenuW(menu, MF_STRING, COMMAND_PLAY_PAUSE, WString(if (playing) "暂停" else "播放"))
             user32.AppendMenuW(menu, MF_STRING, COMMAND_PREVIOUS, WString("上一曲"))
             user32.AppendMenuW(menu, MF_STRING, COMMAND_NEXT, WString("下一曲"))
@@ -209,7 +241,6 @@ private class NativeTrayMenu(
             user32.AppendMenuW(menu, MF_STRING, COMMAND_EXIT, WString("退出应用"))
             val point = WinDef.POINT()
             user32.GetCursorPos(point)
-            val owner = WinDef.HWND(Native.getWindowPointer(window))
             user32.SetForegroundWindow(owner)
             val command = user32.TrackPopupMenu(
                 menu,
@@ -226,6 +257,8 @@ private class NativeTrayMenu(
                 COMMAND_PLAY_PAUSE.toInt() -> onTogglePlayback()
                 COMMAND_PREVIOUS.toInt() -> onPrevious()
                 COMMAND_NEXT.toInt() -> onNext()
+                COMMAND_DESKTOP_LYRICS.toInt() -> onToggleDesktopLyrics()
+                COMMAND_DESKTOP_LYRICS_LOCK.toInt() -> onToggleDesktopLyricsLock()
                 COMMAND_EXIT.toInt() -> onExit()
             }
         } finally {
@@ -239,11 +272,43 @@ private class NativeTrayMenu(
         const val COMMAND_PREVIOUS = 3L
         const val COMMAND_NEXT = 4L
         const val COMMAND_EXIT = 5L
+        const val COMMAND_DESKTOP_LYRICS = 6L
+        const val COMMAND_DESKTOP_LYRICS_LOCK = 7L
         const val MF_STRING = 0x0000
+        const val MF_CHECKED = 0x0008
+        const val MF_UNCHECKED = 0x0000
         const val MF_SEPARATOR = 0x0800
         const val TPM_RIGHTBUTTON = 0x0002
         const val TPM_RETURNCMD = 0x0100
         const val TPM_NONOTIFY = 0x0080
         const val WM_NULL = 0
     }
+}
+
+private interface MenuThemeKernel32 : StdCallLibrary {
+    fun GetModuleHandleW(name: WString): Pointer?
+    fun GetProcAddress(module: Pointer, ordinal: Pointer): Pointer?
+}
+
+private object WindowsMenuTheme {
+    private val kernel = Native.load("kernel32", MenuThemeKernel32::class.java)
+    private val themeModule by lazy { kernel.GetModuleHandleW(WString("uxtheme")) }
+    private val setPreferredAppMode by lazy { themeFunction(135) }
+    private val allowDarkModeForWindow by lazy { themeFunction(133) }
+    private val flushMenuThemes by lazy { themeFunction(136) }
+
+    fun enableFor(window: WinDef.HWND) {
+        runCatching {
+            setPreferredAppMode?.invokeInt(arrayOf(ALLOW_DARK))
+            allowDarkModeForWindow?.invokeInt(arrayOf(window, true))
+            flushMenuThemes?.invokeVoid(emptyArray())
+        }
+    }
+
+    private fun themeFunction(ordinal: Int): Function? {
+        val address = themeModule?.let { kernel.GetProcAddress(it, Pointer(ordinal.toLong())) } ?: return null
+        return Function.getFunction(address, Function.ALT_CONVENTION)
+    }
+
+    private const val ALLOW_DARK = 1
 }

@@ -88,7 +88,9 @@ fun TrackRow(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press && event.button == PointerButton.Secondary) {
+                            if (event.type == PointerEventType.Press && event.button == PointerButton.Secondary &&
+                                event.changes.none { it.isConsumed }
+                            ) {
                                 event.changes.forEach { it.consume() }
                                 onMoreClick()
                             }

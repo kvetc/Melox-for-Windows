@@ -12,6 +12,7 @@ import com.melox.player.playback.StoredPlaybackSession
 import com.melox.player.settings.AppSettings
 import com.melox.player.settings.SettingsStore
 import com.melox.player.settings.TrackTransitionMode
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +54,24 @@ class AppControllerTest {
     fun explorerSelectionQuotesTheCompleteFilePath() {
         val path = Path.of("C:/Music files/song,01.mp3")
         assertEquals("/select,\"C:\\Music files\\song,01.mp3\"", explorerSelectArgument(path))
+    }
+
+    @Test
+    fun opensAndPlaysAnAudioFileOutsideTheLibrary() = runBlocking {
+        val external = Files.write(temporaryDirectory.resolve("external.mp3"), byteArrayOf(0))
+        val player = FakeAudioPlayer()
+        val (controller, scope) = controller(player = player)
+        try {
+            controller.openFiles(listOf(external))
+            val state = withTimeout(5_000) {
+                controller.state.first { it.currentTrack?.path == external }
+            }
+            assertEquals(listOf(external), state.queue.map { it.path })
+            assertEquals(external, player.lastPlayedPath)
+        } finally {
+            controller.close()
+            scope.cancel()
+        }
     }
 
     @Test

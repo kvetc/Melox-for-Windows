@@ -1494,6 +1494,11 @@ internal fun LyricsView(
                                 outgoingSeekPositionMs = displayedOutgoingPositions[index] ?: 0L,
                             )
                         }
+                        LyricContextMenuArea(
+                            original = line.displayText,
+                            translation = translation,
+                            romanization = line.romanization,
+                        ) {
                         LyricsLineItem(
                             activeOpacityLimit = activeLyricAlpha,
                             pressColor = emphasisColor,
@@ -1583,6 +1588,7 @@ internal fun LyricsView(
                                     romanizationMotion = romanizationMotion,
                                 )
                             }
+                        }
                         }
                     }
                 }

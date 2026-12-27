@@ -96,9 +96,11 @@ fun TrackActionOverlay(
     var mutation by remember { mutableStateOf<TrackMutation?>(null) }
     var mutationTrack by remember { mutableStateOf<Track?>(null) }
     var createPlaylistVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(state.actionTrack?.id) {
+    LaunchedEffect(state.actionTrack?.id to state.actionTrackSongInfo) {
         state.actionTrack?.let { retainedTrack = it }
-        if (state.actionTrack != null) activeSheet = TrackSheet.ACTIONS
+        if (state.actionTrack != null) {
+            activeSheet = if (state.actionTrackSongInfo) TrackSheet.SONG_INFO else TrackSheet.ACTIONS
+        }
     }
     val track = state.actionTrack ?: retainedTrack
     val actionsScroll = rememberScrollState()

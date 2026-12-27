@@ -289,11 +289,19 @@ internal class NativeWindowManager(private val window: Window) {
         val canvas = found ?: return
         canvasHandle = canvas
         val childProc = WindowProc { hwnd, message, wParam, lParam ->
-            if (message == WM_NCHITTEST && isCaptionPoint(lParam)) {
-                WinDef.LRESULT(HTTRANSPARENT.toLong())
-            } else {
-                val previous = previousCanvasProc ?: return@WindowProc WinDef.LRESULT(0)
-                user32.CallWindowProcW(previous, hwnd, message, wParam, lParam)
+            val resizingDisabled = fullScreen.value || maximized.value || user32.IsZoomed(handle)
+            when {
+                message == WM_NCHITTEST && resizingDisabled -> {
+                    WinDef.LRESULT((if (isCaptionPoint(lParam)) HTTRANSPARENT else HTCLIENT).toLong())
+                }
+                message == WM_NCHITTEST && isCaptionPoint(lParam) -> WinDef.LRESULT(HTTRANSPARENT.toLong())
+                message == WM_NCLBUTTONDOWN && resizingDisabled && wParam.toInt() in HTLEFT..HTBOTTOMRIGHT -> {
+                    WinDef.LRESULT(0)
+                }
+                else -> {
+                    val previous = previousCanvasProc ?: return@WindowProc WinDef.LRESULT(0)
+                    user32.CallWindowProcW(previous, hwnd, message, wParam, lParam)
+                }
             }
         }
         canvasProc = childProc

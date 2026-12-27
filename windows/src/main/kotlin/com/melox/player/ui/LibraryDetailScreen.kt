@@ -321,31 +321,34 @@ fun LibraryDetailScreen(
                             }
                         }
                         itemsIndexed(section.tracks, key = { _, track -> track.id }) { _, track ->
-                            TrackRow(
-                                track = track,
-                                playing = state.currentTrack?.id == track.id,
-                                onClick = {
-                                    if (selectionMode) toggleTrackSelection(track.id)
-                                    else controller.play(track, albumOrderedTracks)
-                                },
-                                onMoreClick = if (selectionMode) null else {
-                                    { controller.openTrackActions(track) }
-                                },
-                                artworkText = if (albumHasTrackNumbers) {
-                                    track.trackNumber?.takeIf { it > 0 }?.toString() ?: "-"
-                                } else null,
-                                showAlbum = false,
-                                onLongClick = { selection.start(track.id) },
-                                selectionMode = selectionMode,
-                                selected = track.id in selectedTrackIds,
-                                onCtrlClick = { toggleTrackSelection(track.id) },
-                                onShiftClick = { selectTrackRange(track.id) },
-                            )
+                            TrackContextMenuArea(controller, state, track, wide, enabled = !selectionMode) {
+                                TrackRow(
+                                    track = track,
+                                    playing = state.currentTrack?.id == track.id,
+                                    onClick = {
+                                        if (selectionMode) toggleTrackSelection(track.id)
+                                        else controller.play(track, albumOrderedTracks)
+                                    },
+                                    onMoreClick = if (selectionMode) null else {
+                                        { controller.openTrackActions(track) }
+                                    },
+                                    artworkText = if (albumHasTrackNumbers) {
+                                        track.trackNumber?.takeIf { it > 0 }?.toString() ?: "-"
+                                    } else null,
+                                    showAlbum = false,
+                                    onLongClick = { selection.start(track.id) },
+                                    selectionMode = selectionMode,
+                                    selected = track.id in selectedTrackIds,
+                                    onCtrlClick = { toggleTrackSelection(track.id) },
+                                    onShiftClick = { selectTrackRange(track.id) },
+                                )
+                            }
                         }
                     }
                 }
                 tab == DetailTab.SONGS -> {
                     items(displayedTracks, key = { it.id }) { track ->
+                        TrackContextMenuArea(controller, state, track, wide, enabled = !selectionMode) {
                         TrackRow(
                             track = track,
                             playing = state.currentTrack?.id == track.id,
@@ -414,6 +417,7 @@ fun LibraryDetailScreen(
                                 { selectTrackRange(track.id) }
                             } else null,
                         )
+                        }
                     }
                 }
                 route.type == DetailType.ALBUM -> {

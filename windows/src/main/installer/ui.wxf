@@ -26,6 +26,33 @@
       <Custom Action="MeloxCloseRunningApp" Before="InstallValidate">Installed OR JP_UPGRADABLE_FOUND</Custom>
     </InstallExecuteSequence>
 
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="MeloxOpenWithRegistration" Guid="{4D6F3E3A-8AB1-4A14-9E30-3D0E7E6E1A01}" Win64="yes">
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Melox for Windows" Value="Software\Clients\Media\Melox for Windows\Capabilities" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\Media\Melox for Windows\Capabilities" Name="ApplicationName" Value="Melox for Windows" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\Media\Melox for Windows\Capabilities" Name="ApplicationDescription" Value="Melox for Windows" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\Media\Melox for Windows\Capabilities" Name="ApplicationIcon" Value="[INSTALLDIR]Melox for Windows.exe,0" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe" Name="FriendlyAppName" Value="Melox for Windows" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\shell\open\command" Value="&quot;[INSTALLDIR]Melox for Windows.exe&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".mp3" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".flac" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".wav" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".wave" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".ogg" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".oga" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".opus" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".m4a" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".aac" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".wma" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".aif" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".aiff" Value="" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\Melox for Windows.exe\SupportedTypes" Name=".ape" Value="" Type="string" />
+      </Component>
+    </DirectoryRef>
+    <FeatureRef Id="DefaultFeature">
+      <ComponentRef Id="MeloxOpenWithRegistration" />
+    </FeatureRef>
+
     <UI Id="JpUI">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />

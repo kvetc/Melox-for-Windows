@@ -465,22 +465,30 @@ private fun SongsScreen(controller: AppController, state: AppUiState, wide: Bool
                     item(key = "empty") { InlineEmpty("当前目录没有音乐") }
                 }
                 items(visibleTracks, key = { it.id }) { track ->
-                    TrackRow(
+                    TrackContextMenuArea(
+                        controller = controller,
+                        state = state,
                         track = track,
-                        playing = state.currentTrack?.id == track.id && state.playback.status != PlaybackStatus.IDLE,
-                        onClick = {
-                            if (selection.selectionMode) selection.toggle(track.id)
-                            else controller.play(track, visibleTracks)
-                        },
-                        onMoreClick = if (selection.selectionMode) null else {
-                            { controller.openTrackActions(track) }
-                        },
-                        onLongClick = { selection.start(track.id) },
-                        selectionMode = selection.selectionMode,
-                        selected = track.id in selection.selectedIds,
-                        onCtrlClick = { selection.toggle(track.id) },
-                        onShiftClick = { selection.selectRange(visibleTracks.map { it.id }, track.id) },
-                    )
+                        wide = wide,
+                        enabled = !selection.selectionMode,
+                    ) {
+                        TrackRow(
+                            track = track,
+                            playing = state.currentTrack?.id == track.id && state.playback.status != PlaybackStatus.IDLE,
+                            onClick = {
+                                if (selection.selectionMode) selection.toggle(track.id)
+                                else controller.play(track, visibleTracks)
+                            },
+                            onMoreClick = if (selection.selectionMode) null else {
+                                { controller.openTrackActions(track) }
+                            },
+                            onLongClick = { selection.start(track.id) },
+                            selectionMode = selection.selectionMode,
+                            selected = track.id in selection.selectedIds,
+                            onCtrlClick = { selection.toggle(track.id) },
+                            onShiftClick = { selection.selectRange(visibleTracks.map { it.id }, track.id) },
+                        )
+                    }
                 }
                 if (state.isScanning) {
                     item(key = "scanning") { InlineEmpty("正在扫描音乐…") }

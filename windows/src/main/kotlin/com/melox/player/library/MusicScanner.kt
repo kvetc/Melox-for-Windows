@@ -20,6 +20,10 @@ class MusicScanner {
             .sortedWith(compareBy({ it.artist.orEmpty().lowercase() }, { it.album.orEmpty().lowercase() }, { it.title.lowercase() }))
     }
 
+    suspend fun read(path: Path): Track? = withContext(Dispatchers.IO) {
+        path.takeIf { Files.isRegularFile(it) && it.isSupportedAudio() }?.let(::readTrack)
+    }
+
     private fun readTrack(path: Path): Track {
         val fallback = Track.fallback(path).copy(
             modifiedMs = runCatching { Files.getLastModifiedTime(path).toMillis() }.getOrDefault(0L),

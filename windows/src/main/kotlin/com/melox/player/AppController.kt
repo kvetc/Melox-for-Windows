@@ -151,6 +151,7 @@ data class AppUiState(
     val searchActive: Boolean = false,
     val searchTransitionActive: Boolean = false,
     val actionTrack: Track? = null,
+    val actionTrackSongInfo: Boolean = false,
     val artistSelectionTrack: Track? = null,
     val playlistSecondary: Boolean = false,
     val userPlaylists: List<UserPlaylist> = emptyList(),
@@ -696,11 +697,15 @@ class AppController(
     }
 
     fun openTrackActions(track: Track) {
-        mutableState.update { it.copy(actionTrack = track) }
+        mutableState.update { it.copy(actionTrack = track, actionTrackSongInfo = false) }
+    }
+
+    fun openTrackInfo(track: Track) {
+        mutableState.update { it.copy(actionTrack = track, actionTrackSongInfo = true) }
     }
 
     fun closeTrackActions() {
-        mutableState.update { it.copy(actionTrack = null) }
+        mutableState.update { it.copy(actionTrack = null, actionTrackSongInfo = false) }
     }
 
     fun openTrackAlbum(track: Track) {
@@ -1084,6 +1089,16 @@ class AppController(
                 tracks = visibleMusicTracks(current.allTracks, backup.settings),
                 userPlaylists = backup.playlists,
             )
+        }
+    }
+
+    fun openFiles(paths: List<Path>) {
+        val candidates = paths.map { it.toAbsolutePath().normalize() }.distinct()
+            .filter { path -> with(MusicScanner) { path.isSupportedAudio() } }
+        if (candidates.isEmpty()) return
+        scope.launch {
+            val tracks = candidates.mapNotNull { scanner.read(it) }
+            if (tracks.isNotEmpty()) play(tracks.first(), tracks)
         }
     }
 

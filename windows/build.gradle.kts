@@ -43,6 +43,10 @@ kotlin {
     sourceSets.getByName("main").kotlin.srcDir("../third_party/miuix/desktop-fixes/src")
 }
 
+val associatedAudioExtensions = listOf(
+    "mp3", "flac", "wav", "wave", "ogg", "oga", "opus", "m4a", "aac", "wma", "aif", "aiff", "ape",
+)
+
 val vlcVersion = "3.0.21"
 val vlcArchive = layout.buildDirectory.file("vendor/vlc-$vlcVersion-win64.zip")
 val vlcHome = layout.buildDirectory.dir("vendor/vlc-$vlcVersion")
@@ -183,7 +187,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             packageName = "Melox for Windows"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.6"
             description = "Melox for Windows"
             vendor = "Melox"
             windows {
@@ -210,5 +214,11 @@ tasks.withType<AbstractJPackageTask>().configureEach {
             "--temp",
             layout.buildDirectory.dir("wix-temp").get().asFile.absolutePath,
         )
+        associatedAudioExtensions.forEach { extension ->
+            freeArgs.addAll(
+                "--file-associations",
+                file("src/main/installer/associations/$extension.properties").absolutePath,
+            )
+        }
     }
 }

@@ -73,12 +73,14 @@ fun SearchScreen(
                     ),
                 ) {
                     items(results, key = { it.id }) { track ->
-                        TrackRow(
-                            track = track,
-                            playing = state.currentTrack?.id == track.id,
-                            onClick = { controller.play(track, results) },
-                            onMoreClick = { controller.openTrackActions(track) },
-                        )
+                        TrackContextMenuArea(controller, state, track, wide) {
+                            TrackRow(
+                                track = track,
+                                playing = state.currentTrack?.id == track.id,
+                                onClick = { controller.play(track, results) },
+                                onMoreClick = { controller.openTrackActions(track) },
+                            )
+                        }
                     }
                 }
             }

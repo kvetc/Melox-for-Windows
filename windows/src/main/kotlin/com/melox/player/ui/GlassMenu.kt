@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,7 +29,9 @@ data class GlassMenuEntry(
     val text: String,
     val selected: Boolean = false,
     val dividerBefore: Boolean = false,
-    val onClick: () -> Unit,
+    val icon: ImageVector? = null,
+    val children: List<GlassMenuEntry> = emptyList(),
+    val onClick: () -> Unit = {},
 )
 
 @Composable
@@ -42,6 +45,7 @@ fun GlassDropdownMenu(
     renderInRootScaffold: Boolean = true,
     verticalOffset: Dp = 0.dp,
     anchorFromTop: Boolean = false,
+    anchorHeight: Dp = 148.dp,
 ) {
     val mounted = remember { mutableStateOf(false) }
     LaunchedEffect(show) {
@@ -70,7 +74,7 @@ fun GlassDropdownMenu(
                 onDismissRequest = onDismiss,
                 anchorBounds = anchorBounds.copy(
                     top = anchorY + verticalOffsetPx,
-                    bottom = anchorY + verticalOffsetPx + with(LocalDensity.current) { 148.dp.toPx() },
+                    bottom = anchorY + verticalOffsetPx + with(LocalDensity.current) { anchorHeight.toPx() },
                 ),
                 anchor = anchor,
                 backdrop = popupBackdrop,
@@ -81,6 +85,7 @@ fun GlassDropdownMenu(
                     }
                     GlassPopupItem(
                         text = entry.text,
+                        icon = entry.icon,
                         selected = entry.selected,
                         onClick = entry.onClick,
                     )

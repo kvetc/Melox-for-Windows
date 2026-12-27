@@ -35,6 +35,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melox.player.library.MusicScanner
+import com.melox.player.library.MusicScanner.Companion.isSupportedAudio
 import com.melox.player.playback.AudioPlayer
 import com.melox.player.playback.UnavailableAudioPlayer
 import com.melox.player.playback.VlcAudioPlayer
@@ -58,6 +59,7 @@ import com.melox.player.ui.WindowControls
 import com.melox.player.ui.chooseMusicFolder
 import com.melox.player.ui.isMiuixWideLayout
 import java.awt.Dimension
+import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -74,8 +76,9 @@ fun main(args: Array<String>) {
         runVlcPlayerProcess()
         return
     }
+    val initialAudioFiles = audioFileArguments(args)
     val singleInstance = SingleInstanceManager()
-    if (!singleInstance.acquire()) return
+    if (!singleInstance.acquire(initialAudioFiles)) return
     val audioPlayer = runCatching { VlcAudioPlayer() as AudioPlayer }.getOrElse { UnavailableAudioPlayer(it) }
     val controller = AppController(MusicScanner(), audioPlayer, SettingsStore())
     val desktopLyrics = DesktopLyricsController(
@@ -164,6 +167,17 @@ fun main(args: Array<String>) {
                 onTogglePlayback = controller::togglePlayback,
                 onPrevious = controller::previous,
                 onNext = controller::next,
+                onToggleDesktopLyrics = {
+                    val desktop = controller.state.value.settings.desktopLyrics
+                    controller.setDesktopLyricsEnabled(!desktop.enabled)
+                },
+                onToggleDesktopLyricsLock = {
+                    val settings = controller.state.value.settings
+                    val desktop = settings.desktopLyrics
+                    controller.updateSettings(
+                        settings.copy(desktopLyrics = desktop.copy(lockPosition = !desktop.lockPosition)),
+                    )
+                },
                 onExit = { closeRequested.value = true },
             )
         }
@@ -180,10 +194,12 @@ fun main(args: Array<String>) {
             window.iconImages = WINDOW_ICON_SIZES.map(::loadAwtIcon)
             nativeWindow.attach()
             nativeWindow.attachCanvas()
-            singleInstance.onActivate = {
+            singleInstance.onActivate = { paths ->
+                controller.openFiles(paths)
                 nativeWindow.show()
                 windowVisible.value = true
             }
+            controller.openFiles(initialAudioFiles)
             runCatching { mediaControls.attach() }.onFailure { it.printStackTrace() }
             tray.attach()
             delay(2_000)
@@ -192,6 +208,10 @@ fun main(args: Array<String>) {
         LaunchedEffect(state) {
             mediaControls.update(state)
             tray.setPlaying(state.playback.status == PlaybackStatus.PLAYING)
+            tray.setDesktopLyricsState(
+                state.settings.desktopLyrics.enabled,
+                state.settings.desktopLyrics.lockPosition,
+            )
             tray.setTrackTitle(state.currentTrack?.title)
             taskbarButtons.update(state)
         }
@@ -357,6 +377,12 @@ fun main(args: Array<String>) {
     }
 }
 }
+
+internal fun audioFileArguments(args: Array<String>): List<Path> = args
+    .filterNot { it == PLAYER_PROCESS_ARGUMENT }
+    .mapNotNull { argument -> runCatching { Path.of(argument).toAbsolutePath().normalize() }.getOrNull() }
+    .filter { with(MusicScanner) { it.isSupportedAudio() } }
+    .distinct()
 
 private val WINDOW_ICON_SIZES = listOf(16, 24, 32, 48, 64, 128, 256)
 
