@@ -93,8 +93,8 @@ fun PlayerProgressTrack(
         if (glowAlpha > 0f && progress > 0f) {
             Box(
                 Modifier.align(Alignment.CenterStart).fillMaxWidth(progress).height(trackHeight)
-                    .blur(5.dp, BlurredEdgeTreatment.Unbounded)
-                    .background(contentColor.copy(alpha = 0.5f * glowAlpha), CircleShape),
+                    .blur(7.dp, BlurredEdgeTreatment.Unbounded)
+                    .background(contentColor.copy(alpha = 0.8f * glowAlpha), CircleShape),
             )
         }
         Canvas(Modifier.fillMaxWidth().height(trackHeight)) {

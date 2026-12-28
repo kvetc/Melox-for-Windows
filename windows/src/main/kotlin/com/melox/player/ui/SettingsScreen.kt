@@ -106,7 +106,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.0.15"
+private const val APP_VERSION = "1.0.16"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)

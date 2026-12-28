@@ -77,6 +77,7 @@ class SmartVlcTransitionTest {
             assertTrue(!helperCurrentField.getBoolean(player))
             val nativeDeck = playerField.get(player) as MediaPlayer
             assertEquals(2, nativeDeck.audio().volume())
+            assertEquals(VLC_FLAT_EQUALIZER_PREAMP_DB, nativeDeck.audio().equalizer().preamp())
             assertTrue(nativeDeck.audio().equalizer().amps().all { it == 0f })
             assertTrue(nativeDeck.status().isPlaying)
 

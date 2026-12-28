@@ -24,6 +24,8 @@ import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.player.base.Equalizer
 
+internal const val VLC_FLAT_EQUALIZER_PREAMP_DB = 12f
+
 class VlcAudioPlayer : AudioPlayer {
     private val mutableState = MutableStateFlow(PlaybackSnapshot())
     override val state: StateFlow<PlaybackSnapshot> = mutableState.asStateFlow()
@@ -84,7 +86,9 @@ class VlcAudioPlayer : AudioPlayer {
 
     private fun newMediaPlayer(): MediaPlayer {
         val created = factory.mediaPlayers().newMediaPlayer()
-        created.audio().setEqualizer(Equalizer(10))
+        created.audio().setEqualizer(
+            Equalizer(10).apply { setPreamp(VLC_FLAT_EQUALIZER_PREAMP_DB) },
+        )
         transitionEqualizers[created] = created.audio().equalizer()
         created.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) {
@@ -733,14 +737,14 @@ class VlcAudioPlayer : AudioPlayer {
 
     @Synchronized
     internal fun clearTransitionEqualizer() {
-        transitionEqualizers[player]?.reset()
+        transitionEqualizers[player]?.resetTransitionBands()
     }
 
     private fun setDeckTransitionEqualizer(target: MediaPlayer, amps: FloatArray) {
         if (closed || amps.isEmpty()) return
         val current = transitionEqualizers[target]
         if (current == null || current.bandCount() != amps.size) {
-            val created = Equalizer(amps.size)
+            val created = Equalizer(amps.size).apply { setPreamp(VLC_FLAT_EQUALIZER_PREAMP_DB) }
             target.audio().setEqualizer(created)
             transitionEqualizers[target] = created
             created.setAmps(amps)
@@ -750,7 +754,7 @@ class VlcAudioPlayer : AudioPlayer {
     }
 
     private fun clearTransitionEqualizers() {
-        transitionEqualizers.values.forEach(Equalizer::reset)
+        transitionEqualizers.values.forEach { it.resetTransitionBands() }
         helper?.setTransitionEqualizer(FloatArray(10))
     }
 
@@ -911,4 +915,9 @@ class VlcAudioPlayer : AudioPlayer {
                 ?: error("未找到随应用安装的 VLC 播放引擎")
         }
     }
+}
+
+private fun Equalizer.resetTransitionBands() {
+    reset()
+    setPreamp(VLC_FLAT_EQUALIZER_PREAMP_DB)
 }
