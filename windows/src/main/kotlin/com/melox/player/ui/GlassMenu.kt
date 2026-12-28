@@ -27,6 +27,7 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
 data class GlassMenuEntry(
     val text: String,
+    val summary: String? = null,
     val selected: Boolean = false,
     val dividerBefore: Boolean = false,
     val icon: ImageVector? = null,
@@ -85,6 +86,7 @@ fun GlassDropdownMenu(
                     }
                     GlassPopupItem(
                         text = entry.text,
+                        summary = entry.summary,
                         icon = entry.icon,
                         selected = entry.selected,
                         onClick = entry.onClick,

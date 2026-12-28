@@ -27,6 +27,7 @@ fun AudioSettingsSheet(
     onDismiss: () -> Unit,
     onVolumeChange: (Int) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    audioTransitionContent: @Composable () -> Unit,
 ) {
     val scrollState = rememberScrollState()
     OverlayBottomSheet(
@@ -67,6 +68,9 @@ fun AudioSettingsSheet(
                     onValueChange = { onPlaybackSpeedChange(normalizePlaybackSpeed(it)) },
                     onTitleClick = { if (playbackSpeed != 1f) onPlaybackSpeedChange(1f) },
                 )
+            }
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                audioTransitionContent()
             }
         }
     }

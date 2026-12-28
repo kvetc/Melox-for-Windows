@@ -10,6 +10,8 @@ This project brings the interface and interaction ideas of [Melox](https://githu
 
 Features include a responsive Miuix music library, playlists and queue management, LRC/TTML lyrics with word-level highlighting, and a native desktop lyrics window with multiple card styles, long-text scrolling, per-monitor DPI, pause/fullscreen hiding, and mouse pass-through.
 
+Audio features include smart track transitions (experimental), crossfade, and variable playback speed.
+
 ## Screenshots
 
 <table>

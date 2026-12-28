@@ -257,6 +257,7 @@ fun PlayerOverlay(
     onAutoExtendSleepTimerChange: (Boolean) -> Unit,
     onVolumeChange: (Int) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onAudioTransitionSettingsChange: (AppSettings) -> Unit,
     onLyricsSettingsChange: (AppSettings) -> Unit,
 ) {
     val visibleState = remember { MutableTransitionState(false) }
@@ -290,6 +291,7 @@ fun PlayerOverlay(
             onAutoExtendSleepTimerChange = onAutoExtendSleepTimerChange,
             onVolumeChange = onVolumeChange,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
+            onAudioTransitionSettingsChange = onAudioTransitionSettingsChange,
             onLyricsSettingsChange = onLyricsSettingsChange,
         )
     }
@@ -314,6 +316,7 @@ private fun FullPlayer(
     onAutoExtendSleepTimerChange: (Boolean) -> Unit,
     onVolumeChange: (Int) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onAudioTransitionSettingsChange: (AppSettings) -> Unit,
     onLyricsSettingsChange: (AppSettings) -> Unit,
 ) {
     val track = state.currentTrack ?: return
@@ -361,6 +364,7 @@ private fun FullPlayer(
                     onAutoExtendSleepTimerChange = onAutoExtendSleepTimerChange,
                     onVolumeChange = onVolumeChange,
                     onPlaybackSpeedChange = onPlaybackSpeedChange,
+                    onAudioTransitionSettingsChange = onAudioTransitionSettingsChange,
                     onLyricsSettingsChange = onLyricsSettingsChange,
                 )
             }

@@ -112,6 +112,7 @@ fun PlayerContent(
     onAutoExtendSleepTimerChange: (Boolean) -> Unit,
     onVolumeChange: (Int) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onAudioTransitionSettingsChange: (AppSettings) -> Unit,
     onLyricsSettingsChange: (AppSettings) -> Unit,
 ) {
     var showSleepTimer by remember { mutableStateOf(false) }
@@ -220,6 +221,23 @@ fun PlayerContent(
             onDismiss = { showAudioSettings = false },
             onVolumeChange = onVolumeChange,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
+            audioTransitionContent = {
+                AudioTransitionSettingsContent(
+                    settings = state.settings,
+                    onPlaybackPauseFadeChange = {
+                        onAudioTransitionSettingsChange(state.settings.copy(playbackPauseFade = it))
+                    },
+                    onModeChange = {
+                        onAudioTransitionSettingsChange(state.settings.copy(trackTransitionMode = it))
+                    },
+                    onCrossfadeSecondsChange = {
+                        onAudioTransitionSettingsChange(state.settings.copy(crossfadeSeconds = it))
+                    },
+                    onSmartRepeatChange = {
+                        onAudioTransitionSettingsChange(state.settings.copy(smartTransitionOnRepeatOne = it))
+                    },
+                )
+            },
         )
     }
 }

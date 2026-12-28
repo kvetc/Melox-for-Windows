@@ -290,6 +290,7 @@ fun MeloxApp(
                     onAutoExtendSleepTimerChange = controller::setAutoExtendSleepTimer,
                     onVolumeChange = controller::setVolume,
                     onPlaybackSpeedChange = controller::setPlaybackSpeed,
+                    onAudioTransitionSettingsChange = controller::updateAudioTransitionSettings,
                     onLyricsSettingsChange = controller::updateSettings,
                 )
                 ArtistSelectionOverlay(

@@ -61,6 +61,7 @@ import com.melox.player.MainTab
 import com.melox.player.SettingsPage
 import com.melox.player.backup.BackupManager
 import com.melox.player.model.Track
+import com.melox.player.settings.AppSettings
 import com.melox.player.settings.CloseWindowAction
 import com.melox.player.settings.PlaybackBackgroundStyle
 import com.melox.player.settings.PlaybackColorStyle
@@ -106,7 +107,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.0.16"
+private const val APP_VERSION = "1.1.0"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)
@@ -281,44 +282,13 @@ private fun AudioOutputSettingsPage(controller: AppController, state: AppUiState
             item { GroupTitle("音频衔接", modifier = Modifier.padding(top = 12.dp)) }
             item {
                 SettingsCard {
-                    SwitchPreference(
-                        title = "播放暂停时淡入淡出",
-                        checked = state.settings.playbackPauseFade,
-                        onCheckedChange = controller::setPlaybackPauseFade,
+                    AudioTransitionSettingsContent(
+                        settings = state.settings,
+                        onPlaybackPauseFadeChange = controller::setPlaybackPauseFade,
+                        onModeChange = controller::setTrackTransitionMode,
+                        onCrossfadeSecondsChange = controller::setCrossfadeSeconds,
+                        onSmartRepeatChange = controller::setSmartTransitionOnRepeatOne,
                     )
-                    TrackTransitionPreference(
-                        selected = state.settings.trackTransitionMode,
-                        onSelected = controller::setTrackTransitionMode,
-                    )
-                    AnimatedVisibility(
-                        visible = state.settings.trackTransitionMode == TrackTransitionMode.CROSSFADE,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        var seconds by remember(state.settings.crossfadeSeconds) {
-                            mutableFloatStateOf(state.settings.crossfadeSeconds.toFloat())
-                        }
-                        SettingsSliderPreference(
-                            title = "交叉淡化时长",
-                            value = seconds,
-                            valueText = "${seconds.roundToInt()} 秒",
-                            valueRange = 3f..10f,
-                            steps = 6,
-                            onValueChange = { seconds = it },
-                            onValueChangeFinished = { controller.setCrossfadeSeconds(seconds.roundToInt()) },
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = state.settings.trackTransitionMode == TrackTransitionMode.SMART,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        SwitchPreference(
-                            title = "单曲循环使用智能过渡",
-                            checked = state.settings.smartTransitionOnRepeatOne,
-                            onCheckedChange = controller::setSmartTransitionOnRepeatOne,
-                        )
-                    }
                 }
             }
             item { GroupTitle("音频效果", modifier = Modifier.padding(top = 12.dp)) }
@@ -338,6 +308,51 @@ private fun AudioOutputSettingsPage(controller: AppController, state: AppUiState
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun AudioTransitionSettingsContent(
+    settings: AppSettings,
+    onPlaybackPauseFadeChange: (Boolean) -> Unit,
+    onModeChange: (TrackTransitionMode) -> Unit,
+    onCrossfadeSecondsChange: (Int) -> Unit,
+    onSmartRepeatChange: (Boolean) -> Unit,
+) {
+    SwitchPreference(
+        title = "播放暂停时淡入淡出",
+        checked = settings.playbackPauseFade,
+        onCheckedChange = onPlaybackPauseFadeChange,
+    )
+    TrackTransitionPreference(selected = settings.trackTransitionMode, onSelected = onModeChange)
+    AnimatedVisibility(
+        visible = settings.trackTransitionMode == TrackTransitionMode.CROSSFADE,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        var seconds by remember(settings.crossfadeSeconds) {
+            mutableFloatStateOf(settings.crossfadeSeconds.toFloat())
+        }
+        SettingsSliderPreference(
+            title = "交叉淡化时长",
+            value = seconds,
+            valueText = "${seconds.roundToInt()} 秒",
+            valueRange = 3f..10f,
+            steps = 6,
+            onValueChange = { seconds = it },
+            onValueChangeFinished = { onCrossfadeSecondsChange(seconds.roundToInt()) },
+        )
+    }
+    AnimatedVisibility(
+        visible = settings.trackTransitionMode == TrackTransitionMode.SMART,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        SwitchPreference(
+            title = "单曲循环使用智能过渡",
+            checked = settings.smartTransitionOnRepeatOne,
+            onCheckedChange = onSmartRepeatChange,
+        )
     }
 }
 
@@ -378,6 +393,7 @@ private fun TrackTransitionPreference(
         entries = TrackTransitionMode.entries.map { mode ->
             GlassMenuEntry(
                 text = mode.title,
+                summary = if (mode == TrackTransitionMode.SMART) "实验性功能" else null,
                 selected = selected == mode,
                 onClick = {
                     onSelected(mode)

@@ -421,6 +421,21 @@ class AppController(
         updateSettings(mutableState.value.settings.copy(smartTransitionOnRepeatOne = enabled))
     }
 
+    fun updateAudioTransitionSettings(settings: AppSettings) {
+        val current = mutableState.value.settings
+        if (current.trackTransitionMode != settings.trackTransitionMode ||
+            current.smartTransitionOnRepeatOne != settings.smartTransitionOnRepeatOne
+        ) {
+            crossfadeTriggeredFor = null
+            resetSmartAnalysis()
+            player.cancelTransition()
+        }
+        if (current.playbackPauseFade != settings.playbackPauseFade) {
+            player.setPauseFadeEnabled(settings.playbackPauseFade)
+        }
+        updateSettings(settings)
+    }
+
     fun setPlaybackSpeed(speed: Float) {
         val normalized = normalizePlaybackSpeed(speed)
         updateSettings(mutableState.value.settings.copy(playbackSpeed = normalized))
