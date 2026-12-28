@@ -517,15 +517,40 @@ class AppController(
     fun addCustomMusicFolder(folder: Path) {
         val current = mutableState.value.settings
         val normalized = folder.toAbsolutePath().normalize()
-        val folders = (current.customMusicFolders + normalized).distinctBy { it.toString().lowercase() }
+        val folders = current.customMusicFolders.toMutableList()
+            .apply { add(normalized) }
+            .distinctBy { it.toString().lowercase() }
             .sortedBy { it.toString().lowercase() }
         updateSettings(current.copy(customMusicFolders = folders))
         scan()
     }
 
-    fun removeCustomMusicFolder(folder: Path) {
+    fun removeMusicFolder(folder: Path) {
         val current = mutableState.value.settings
-        updateSettings(current.copy(customMusicFolders = current.customMusicFolders.filterNot { it == folder }))
+        val removedKey = folder.toAbsolutePath().normalize().toString().lowercase()
+        val mainKey = current.musicFolder.toAbsolutePath().normalize().toString().lowercase()
+        if (mainKey == removedKey) {
+            val remaining = current.customMusicFolders
+                .map { it.toAbsolutePath().normalize() }
+                .filterNot { it.toString().lowercase() == removedKey }
+                .distinctBy { it.toString().lowercase() }
+            val nextMain = remaining.firstOrNull()
+                ?: Path.of(System.getProperty("user.home"), "Music").toAbsolutePath().normalize()
+            updateSettings(
+                current.copy(
+                    musicFolder = nextMain,
+                    customMusicFolders = if (remaining.isEmpty()) emptyList() else remaining.drop(1),
+                ),
+            )
+        } else {
+            updateSettings(
+                current.copy(
+                    customMusicFolders = current.customMusicFolders.filterNot {
+                        it.toAbsolutePath().normalize().toString().lowercase() == removedKey
+                    },
+                ),
+            )
+        }
         scan()
     }
 
@@ -1134,7 +1159,6 @@ class AppController(
                 playbackIteration = it.playbackIteration + 1,
                 queue = effectiveQueue,
                 queueExpanded = false,
-                searchActive = false,
                 actionTrack = null,
                 playback = it.playback.copy(positionMs = startPositionMs.coerceAtLeast(0L), error = null),
             )

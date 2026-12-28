@@ -71,7 +71,12 @@ internal fun ArtworkContextMenuArea(
             },
         )
     }
-    GlassContextMenuArea(entries = entries, modifier = modifier, content = content)
+    GlassContextMenuArea(
+        entries = entries,
+        modifier = modifier,
+        layer = GLASS_CONTEXT_MENU_LAYER_PLAYER,
+        content = content,
+    )
 }
 
 internal fun artworkFileExtension(bytes: ByteArray): String = when {

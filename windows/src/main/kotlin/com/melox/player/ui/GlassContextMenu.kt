@@ -46,6 +46,7 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 internal class GlassContextMenuTarget(
     val onOpen: (Offset) -> Unit,
     val onClose: () -> Unit,
+    val layer: Int = 0,
 ) {
     var bounds: Rect = Rect.Zero
 }
@@ -75,8 +76,9 @@ internal class GlassContextMenuRegistry {
     }
 
     fun openAt(windowPoint: Offset): Boolean {
+        val minimumLayer = active?.layer ?: 0
         active?.let(::close)
-        val target = targets.lastOrNull { it.bounds.contains(windowPoint) } ?: return false
+        val target = targets.lastOrNull { it.layer >= minimumLayer && it.bounds.contains(windowPoint) } ?: return false
         open(target, windowPoint - target.bounds.topLeft)
         return true
     }
@@ -84,12 +86,14 @@ internal class GlassContextMenuRegistry {
 
 private val contextMenuRegistry = GlassContextMenuRegistry()
 private val ContextMenuWidth = 240.dp
+internal const val GLASS_CONTEXT_MENU_LAYER_PLAYER = 1
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GlassContextMenuArea(
     entries: List<GlassMenuEntry>,
     modifier: Modifier = Modifier,
+    layer: Int = 0,
     content: @Composable () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -103,7 +107,7 @@ fun GlassContextMenuArea(
         animationSpec = tween(durationMillis = 200),
         label = "contextMenuSubmenuSink",
     )
-    val target = remember {
+    val target = remember(layer) {
         GlassContextMenuTarget(
             onOpen = { localOffset ->
                 anchorOffset = origin + localOffset
@@ -116,6 +120,7 @@ fun GlassContextMenuArea(
                 submenuOpen = false
                 expanded = false
             },
+            layer = layer,
         )
     }
     DisposableEffect(target) {

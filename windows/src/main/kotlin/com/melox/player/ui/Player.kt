@@ -114,7 +114,11 @@ fun MiniPlayer(
 ) {
     val track = state.currentTrack ?: return
     Card(
-        modifier = modifier.padding(bottom = 8.dp).height(52.dp).fillMaxWidth().glassPanel(
+        modifier = modifier.padding(bottom = 8.dp).height(52.dp).fillMaxWidth().clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onExpand,
+        ).glassPanel(
             backdrop = backdrop,
             shape = GlassShape(26.dp),
             material = GlassNavigationBarDefaults.material(),
@@ -129,11 +133,7 @@ fun MiniPlayer(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                modifier = Modifier.weight(1f).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onExpand,
-                ),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MiniPlayerArtwork(

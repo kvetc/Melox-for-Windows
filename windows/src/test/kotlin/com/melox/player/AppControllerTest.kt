@@ -502,6 +502,79 @@ class AppControllerTest {
     }
 
     @Test
+    fun playingSearchResultKeepsSearchOpen() {
+        val song = track("search-result.mp3")
+        val (controller, scope) = controller(listOf(song))
+        controller.openSearch()
+        controller.setSearchQuery("search")
+
+        controller.play(song, listOf(song))
+
+        assertEquals(song, controller.state.value.currentTrack)
+        assertTrue(controller.state.value.searchActive)
+        assertEquals("search", controller.state.value.searchQuery)
+        controller.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun addsOnlyTheSelectedNestedAbsoluteFolder() {
+        val selected = Files.createDirectories(temporaryDirectory.resolve("Music/Albums/Selected"))
+        val (controller, scope) = controller()
+
+        controller.addCustomMusicFolder(selected)
+
+        val expected = listOf(selected.toAbsolutePath().normalize())
+        assertEquals(expected, controller.state.value.settings.customMusicFolders)
+        assertEquals(expected, SettingsStore(temporaryDirectory).load().customMusicFolders)
+        controller.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun removingMainFolderPromotesFirstCustomFolderWithoutDuplicates() {
+        val main = Files.createDirectories(temporaryDirectory.resolve("Main"))
+        val first = Files.createDirectories(temporaryDirectory.resolve("First"))
+        val second = Files.createDirectories(temporaryDirectory.resolve("Second"))
+        val (controller, scope) = controller(
+            configure = {
+                it.copy(
+                    musicFolder = main,
+                    customMusicFolders = listOf(first, second, main, first),
+                )
+            },
+        )
+
+        controller.removeMusicFolder(main)
+
+        val settings = controller.state.value.settings
+        assertEquals(first, settings.musicFolder)
+        assertEquals(listOf(second), settings.customMusicFolders)
+        assertEquals(listOf(first, second), listOf(settings.musicFolder) + settings.customMusicFolders)
+        assertEquals(first, SettingsStore(temporaryDirectory).load().musicFolder)
+        assertEquals(listOf(second), SettingsStore(temporaryDirectory).load().customMusicFolders)
+        controller.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun removingCustomFolderKeepsMainFolder() {
+        val main = Files.createDirectories(temporaryDirectory.resolve("Main"))
+        val first = Files.createDirectories(temporaryDirectory.resolve("First"))
+        val second = Files.createDirectories(temporaryDirectory.resolve("Second"))
+        val (controller, scope) = controller(
+            configure = { it.copy(musicFolder = main, customMusicFolders = listOf(first, second)) },
+        )
+
+        controller.removeMusicFolder(second)
+
+        assertEquals(main, controller.state.value.settings.musicFolder)
+        assertEquals(listOf(first), controller.state.value.settings.customMusicFolders)
+        controller.close()
+        scope.cancel()
+    }
+
+    @Test
     fun createsPlaylistsWithoutDuplicateTracks() {
         val (controller, scope) = controller()
         val first = track("first.mp3")

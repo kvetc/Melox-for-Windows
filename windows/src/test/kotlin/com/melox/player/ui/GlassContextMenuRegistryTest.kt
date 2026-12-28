@@ -52,4 +52,28 @@ class GlassContextMenuRegistryTest {
         assertFalse(registry.openAt(Offset(300f, 300f)))
         assertEquals(1, closed)
     }
+
+    @Test
+    fun playerMenuDoesNotFallThroughToAnUnderlyingPageTarget() {
+        val registry = GlassContextMenuRegistry()
+        var underlyingOpened = 0
+        var lyricClosed = 0
+        val underlyingTrack = GlassContextMenuTarget(
+            onOpen = { underlyingOpened++ },
+            onClose = {},
+        ).apply { bounds = Rect(0f, 0f, 300f, 300f) }
+        val lyric = GlassContextMenuTarget(
+            onOpen = {},
+            onClose = { lyricClosed++ },
+            layer = GLASS_CONTEXT_MENU_LAYER_PLAYER,
+        ).apply { bounds = Rect(0f, 0f, 100f, 100f) }
+        registry.register(underlyingTrack)
+        registry.register(lyric)
+        registry.open(lyric, Offset.Zero)
+
+        assertFalse(registry.openAt(Offset(150f, 150f)))
+
+        assertEquals(0, underlyingOpened)
+        assertEquals(1, lyricClosed)
+    }
 }

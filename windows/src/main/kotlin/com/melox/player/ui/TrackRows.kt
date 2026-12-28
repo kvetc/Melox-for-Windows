@@ -24,6 +24,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melox.player.model.AudioQuality
 import com.melox.player.model.Track
 import com.melox.player.model.displayArtistName
 import com.melox.player.model.resolveAudioQuality
@@ -175,7 +177,7 @@ fun TrackRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    track.resolveAudioQuality()?.let { ProjectBadge(it.label) }
+                    track.resolveAudioQuality()?.let { ProjectBadge(it) }
                     Text(
                         text = if (showAlbum) {
                             listOfNotNull(displayArtistName(track.artist), track.album).joinToString(" - ")
@@ -271,18 +273,44 @@ private fun QueueActionIcon(onClick: () -> Unit, imageVector: androidx.compose.u
     }
 }
 
+internal data class AudioQualityBadgeColors(val text: Color, val background: Color)
+
+internal fun audioQualityBadgeColors(quality: AudioQuality, dark: Boolean): AudioQualityBadgeColors = when (quality) {
+    AudioQuality.RAW -> if (dark) {
+        AudioQualityBadgeColors(Color(0xFFFF858D), Color(0xFF43191D))
+    } else {
+        AudioQualityBadgeColors(Color(0xFFE24D4D), Color(0xFFFFD6DA))
+    }
+    AudioQuality.HI_RES -> if (dark) {
+        AudioQualityBadgeColors(Color(0xFFE8C34A), Color(0xFF3A3010))
+    } else {
+        AudioQualityBadgeColors(Color(0xFFB88600), Color(0xFFFFE1A8))
+    }
+    AudioQuality.SQ -> if (dark) {
+        AudioQualityBadgeColors(Color(0xFFC294F4), Color(0xFF30203F))
+    } else {
+        AudioQualityBadgeColors(Color(0xFF8A5ED3), Color(0xFFE3D6FB))
+    }
+    AudioQuality.HQ -> if (dark) {
+        AudioQualityBadgeColors(Color(0xFF79B8FF), Color(0xFF102A43))
+    } else {
+        AudioQualityBadgeColors(Color(0xFF3A7DDE), Color(0xFFD2E4FF))
+    }
+}
+
 @Composable
-fun ProjectBadge(text: String) {
+fun ProjectBadge(quality: AudioQuality) {
+    val colors = audioQualityBadgeColors(quality, MiuixTheme.colorScheme.surface.luminance() < 0.5f)
     Box(
         modifier = Modifier.defaultMinSize(minHeight = 14.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+            .background(colors.background)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = text,
-            color = MiuixTheme.colorScheme.primary,
+            text = quality.label,
+            color = colors.text,
             style = MiuixTheme.textStyles.footnote2,
             fontSize = 9.sp,
             fontFamily = LocalMiSansFontFamily.current,

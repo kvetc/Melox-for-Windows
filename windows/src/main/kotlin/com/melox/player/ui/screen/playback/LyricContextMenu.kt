@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import com.melox.player.ui.GLASS_CONTEXT_MENU_LAYER_PLAYER
 import com.melox.player.ui.GlassContextMenuArea
 import com.melox.player.ui.GlassMenuEntry
 import com.melox.player.ui.LocalSnackbarHostState
@@ -63,7 +64,12 @@ internal fun LyricContextMenuArea(
             }
         }
     }
-    GlassContextMenuArea(entries = entries, modifier = Modifier.fillMaxWidth(), content = content)
+    GlassContextMenuArea(
+        entries = entries,
+        modifier = Modifier.fillMaxWidth(),
+        layer = GLASS_CONTEXT_MENU_LAYER_PLAYER,
+        content = content,
+    )
 }
 
 private fun lyricCopyIcon(label: String): ImageVector = when (label) {

@@ -187,7 +187,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             packageName = "Melox for Windows"
-            packageVersion = "1.0.6"
+            packageVersion = "1.0.9"
             description = "Melox for Windows"
             vendor = "Melox"
             windows {

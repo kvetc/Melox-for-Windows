@@ -6,9 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,9 +44,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.input.pointer.PointerButton
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.loadImageBitmap
@@ -98,11 +92,13 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.FolderFill
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Remove2
 import top.yukonga.miuix.kmp.icon.symbol.Reset
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -110,7 +106,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.0.6"
+private const val APP_VERSION = "1.0.9"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)
@@ -727,9 +723,7 @@ private fun ScanMusicSettingsPage(controller: AppController, state: AppUiState, 
                         SettingsFolderRow(
                             folder = folder,
                             onOpen = controller::openFolder,
-                            onContextClick = if (folder == state.settings.musicFolder) null else {
-                                { pendingFolderRemoval = folder }
-                            },
+                            onRemove = { pendingFolderRemoval = folder },
                         )
                     }
                 }
@@ -755,10 +749,10 @@ private fun ScanMusicSettingsPage(controller: AppController, state: AppUiState, 
     }
     ConfirmSettingsDialog(
         show = pendingFolderRemoval != null,
-        title = "删除",
-        summary = "确认删除该自定义文件夹？",
+        title = "移除文件夹",
+        summary = "确认从扫描列表移除该文件夹？此操作不会删除磁盘中的文件。",
         onDismiss = { pendingFolderRemoval = null },
-        onConfirm = { pendingFolderRemoval?.let(controller::removeCustomMusicFolder) },
+        onConfirm = { pendingFolderRemoval?.let(controller::removeMusicFolder) },
     )
     ConfirmSettingsDialog(
         show = showClearConfirm,
@@ -790,34 +784,45 @@ private fun ScanLibraryMenuButton(onClear: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun SettingsFolderRow(folder: Path, onOpen: (Path) -> Unit, onContextClick: (() -> Unit)?) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .combinedClickable(onClick = { onOpen(folder) }, onLongClick = onContextClick)
-            .pointerInput(folder) {
-                if (onContextClick == null) return@pointerInput
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press && event.button == PointerButton.Secondary) {
-                            event.changes.forEach { it.consume() }
-                            onContextClick()
-                        }
-                    }
-                }
+private fun SettingsFolderRow(folder: Path, onOpen: (Path) -> Unit, onRemove: () -> Unit) {
+    var expanded by remember(folder) { mutableStateOf(false) }
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    val anchor = rememberGlassPopupAnchor()
+    BasicComponent(
+        title = folder.fileName?.toString() ?: folder.toString(),
+        summary = folder.toString(),
+        startAction = {
+            Icon(MiuixIcons.Symbol.FolderFill.toImageVector(), null, modifier = Modifier.size(28.dp), tint = Color(0xFFFFC107))
+        },
+        endActions = {
+            Row(
+                modifier = Modifier.onGloballyPositioned { anchorBounds = it.boundsInWindow() }
+                    .glassPopupAnchorValue(anchor),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DropdownArrowEndAction(MiuixTheme.colorScheme.onSurfaceVariantActions)
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(MiuixIcons.Symbol.FolderFill.toImageVector(), null, modifier = Modifier.size(28.dp), tint = Color(0xFFFFC107))
-        Column {
-            Text(folder.fileName?.toString() ?: folder.toString(), style = MiuixTheme.textStyles.body1, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(folder.toString(), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+        },
+        role = Role.DropdownList,
+        onClick = { expanded = true },
+    )
+    GlassDropdownMenu(
+        show = expanded,
+        anchorBounds = anchorBounds,
+        entries = buildList {
+            add(GlassMenuEntry(text = "打开文件夹位置", icon = MiuixIcons.Symbol.Share.toImageVector()) {
+                expanded = false
+                onOpen(folder)
+            })
+            add(GlassMenuEntry(text = "移除文件夹", icon = MiuixIcons.Symbol.Delete.toImageVector()) {
+                expanded = false
+                onRemove()
+            })
+        },
+        onDismiss = { expanded = false },
+        anchor = anchor,
+    )
 }
 
 @Composable

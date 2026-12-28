@@ -469,7 +469,7 @@ private fun TrackActionSummary(track: Track, onClose: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        track.resolveAudioQuality()?.let { ProjectBadge(it.label) }
+                        track.resolveAudioQuality()?.let { ProjectBadge(it) }
                         Text(
                             text = displayArtistName(track.artist),
                             style = MiuixTheme.textStyles.footnote1,
