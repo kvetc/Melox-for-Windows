@@ -41,6 +41,7 @@ class SettingsStoreTest {
                 playbackPauseFade = false,
                 trackTransitionMode = TrackTransitionMode.CROSSFADE,
                 crossfadeSeconds = 7,
+                smartTransitionOnRepeatOne = false,
                 playbackSpeed = 1.55f,
                 autoPlayOnStart = true,
                 previousTrackRestarts = true,
@@ -110,6 +111,7 @@ class SettingsStoreTest {
         assertEquals(false, restored.playbackPauseFade)
         assertEquals(TrackTransitionMode.CROSSFADE, restored.trackTransitionMode)
         assertEquals(7, restored.crossfadeSeconds)
+        assertEquals(false, restored.smartTransitionOnRepeatOne)
         assertEquals(1.55f, restored.playbackSpeed)
         assertEquals(true, restored.autoPlayOnStart)
         assertEquals(true, restored.previousTrackRestarts)

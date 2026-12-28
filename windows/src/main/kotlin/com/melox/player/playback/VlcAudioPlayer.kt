@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
+import uk.co.caprica.vlcj.player.base.Equalizer
 
 class VlcAudioPlayer : AudioPlayer {
     private val mutableState = MutableStateFlow(PlaybackSnapshot())
@@ -45,6 +47,9 @@ class VlcAudioPlayer : AudioPlayer {
     private var nativeVolumeDrainRunning = false
     private var volumeFadeJob: Job? = null
     private var transitionJob: Job? = null
+    private var smartTransitionSequence = 0L
+    private var activeSmartTransition = false
+    private var transitionEqualizer: Equalizer? = null
     @Volatile private var pendingSeekMs: Long? = null
     @Volatile private var mediaGeneration = 0L
     private var mediaVolume = 80
@@ -95,7 +100,7 @@ class VlcAudioPlayer : AudioPlayer {
             }
 
             override fun finished(mediaPlayer: MediaPlayer) {
-                if (created !== player || closed || !nativeEventsEnabled || startingWhilePlaying) return
+                if (created !== player || closed || !nativeEventsEnabled || startingWhilePlaying || transitionTargetHelper != null) return
                 mutableState.value = mutableState.value.copy(status = PlaybackStatus.ENDED)
             }
 
@@ -146,6 +151,8 @@ class VlcAudioPlayer : AudioPlayer {
             positionMs = startPositionMs.coerceAtLeast(0L),
             durationMs = 0L,
             error = null,
+            smartTransitionId = 0L,
+            transitionInProgress = false,
         )
         if (!player.media().play(path.toAbsolutePath().normalize().toString())) {
             pendingSeekMs = null
@@ -199,6 +206,8 @@ class VlcAudioPlayer : AudioPlayer {
             positionMs = 0L,
             durationMs = 0L,
             error = null,
+            smartTransitionId = 0L,
+            transitionInProgress = false,
         )
         transitionJob = scope.launch {
             val preparationStarted = System.nanoTime()
@@ -245,8 +254,199 @@ class VlcAudioPlayer : AudioPlayer {
         }
     }
 
+    @Synchronized
+    override fun smartTransitionTo(
+        path: Path,
+        plan: SmartAutoMixPlan,
+        durationMs: Long,
+        gainMultiplier: Float,
+        publishSmartTransition: Boolean,
+    ) {
+        if (closed) return
+        mediaGeneration++
+        if (mutableState.value.status != PlaybackStatus.PLAYING) {
+            play(path, plan.incomingStartMs, gainMultiplier)
+            return
+        }
+        volumeFadeJob?.cancel()
+        startingWhilePlaying = true
+        cancelCrossfade()
+        val outgoingGain = this.gainMultiplier
+        val outgoingDuration = mutableState.value.durationMs
+        val targetHelper = !helperCurrent
+        val remote = helperPlayer()
+        val baseSpeed = playbackSpeed
+        transitionTargetHelper = targetHelper
+        activeSmartTransition = true
+        pendingSeekMs = plan.incomingStartMs.takeIf { !targetHelper && it > 0L }
+        this.gainMultiplier = gainMultiplier.takeIf { it.isFinite() && it > 0f } ?: 1f
+        fadeMultiplier = 1f
+        pausePending = false
+        nativePreparing = !targetHelper
+        val incomingRate = baseSpeed * plan.incomingStartRate
+        if (targetHelper) {
+            remote.setRate(incomingRate)
+            remote.setVolume(0)
+            remote.play(path, plan.incomingStartMs)
+            helperEventsEnabled = true
+        } else {
+            player.controls().setRate(incomingRate)
+            setNativeVolume(0)
+            nativeEventsEnabled = true
+            helperEventsEnabled = false
+            if (!player.media().play(path.toAbsolutePath().normalize().toString())) {
+                transitionTargetHelper = null
+                activeSmartTransition = false
+                startingWhilePlaying = false
+                nativePreparing = false
+                mutableState.value = mutableState.value.copy(
+                    status = PlaybackStatus.ERROR,
+                    error = "无法打开此音频文件",
+                    smartTransitionId = 0L,
+                    transitionInProgress = false,
+                )
+                return
+            }
+            player.controls().setRate(incomingRate)
+        }
+        val transitionId = if (publishSmartTransition) ++smartTransitionSequence else 0L
+        mutableState.value = mutableState.value.copy(
+            status = PlaybackStatus.PLAYING,
+            positionMs = plan.incomingStartMs,
+            durationMs = 0L,
+            error = null,
+            smartTransitionId = transitionId,
+            transitionInProgress = true,
+        )
+        transitionJob = scope.launch {
+            val preparationStarted = System.nanoTime()
+            while (!(if (targetHelper) remote.playing else player.status().isPlaying) &&
+                System.nanoTime() - preparationStarted < 5_000_000_000L
+            ) {
+                if (closed) return@launch
+                delay(20)
+            }
+            if (!(if (targetHelper) remote.playing else player.status().isPlaying)) {
+                play(path, plan.incomingStartMs, gainMultiplier)
+                return@launch
+            }
+            val outgoingStart = if (targetHelper) player.status().time() else remote.positionMs
+            val incomingStart = if (targetHelper) remote.positionMs else player.status().time()
+            val mixDuration = durationMs.coerceAtLeast(250L)
+            val started = System.nanoTime()
+            var progress = 0f
+            var outgoingRate = baseSpeed
+            var incomingDeckRate = incomingRate
+            while (true) {
+                if (closed) return@launch
+                val outgoingPosition = if (targetHelper) player.status().time() else remote.positionMs
+                val incomingPosition = if (targetHelper) remote.positionMs else player.status().time()
+                val outgoingProgress = transitionProgress(
+                    outgoingPosition - outgoingStart,
+                    mixDuration,
+                    baseSpeed,
+                    1f,
+                    plan.outgoingEndRate,
+                )
+                val incomingProgress = transitionProgress(
+                    incomingPosition - incomingStart,
+                    mixDuration,
+                    baseSpeed,
+                    plan.incomingStartRate,
+                    1f,
+                )
+                progress = maxOf(progress, minOf(outgoingProgress, incomingProgress))
+                val wallProgress = (System.nanoTime() - started) / 1_000_000f / (mixDuration * baseSpeed)
+                if (wallProgress >= 1.5f) progress = 1f
+                val smoothed = transitionBlend(progress, 0.5f)
+                val blend = mixEnvelope(progress, plan.handoffFraction, plan.style)
+                val (outgoingFade, incomingFade) = transitionGains(progress, plan.handoffFraction, plan.style)
+                if (targetHelper) {
+                    setNativeVolume(scaledVolume(mediaVolume, outgoingGain, outgoingFade))
+                    remote.setVolume(scaledVolume(mediaVolume, this@VlcAudioPlayer.gainMultiplier, incomingFade))
+                } else {
+                    remote.setVolume(scaledVolume(mediaVolume, outgoingGain, outgoingFade))
+                    setNativeVolume(scaledVolume(mediaVolume, this@VlcAudioPlayer.gainMultiplier, incomingFade))
+                }
+                val nextOutgoingRate = baseSpeed * (1f + (plan.outgoingEndRate - 1f) * smoothed)
+                val rate = plan.incomingStartRate + (1f - plan.incomingStartRate) * smoothed
+                val nextIncomingRate = baseSpeed * if (plan.beatLocked) {
+                    correctedMixRate(rate, (outgoingProgress - incomingProgress) * mixDuration, progress)
+                } else {
+                    rate
+                }
+                if (abs(nextOutgoingRate - outgoingRate) >= 0.0002f) {
+                    outgoingRate = nextOutgoingRate
+                    if (targetHelper) player.controls().setRate(outgoingRate) else remote.setRate(outgoingRate)
+                }
+                if (abs(nextIncomingRate - incomingDeckRate) >= 0.0002f) {
+                    incomingDeckRate = nextIncomingRate
+                    if (targetHelper) remote.setRate(incomingDeckRate) else player.controls().setRate(incomingDeckRate)
+                }
+                val tail = plan.outgoingStems
+                val head = plan.incomingStems
+                val swap = plan.style == TransitionStyle.BASS_SWAP
+                if (swap || tail != null && head != null) {
+                    val left = tail?.index(outgoingPosition) ?: 0
+                    val right = head?.index(incomingPosition) ?: 0
+                    val overlapGain = 4f * blend * (1f - blend)
+                    val vocalCut = minOf(tail?.vocal?.get(left) ?: 0f, head?.vocal?.get(right) ?: 0f) * overlapGain * 0.48f
+                    val bassCut = if (swap) {
+                        0.68f
+                    } else {
+                        minOf(tail?.bass?.get(left) ?: 0f, head?.bass?.get(right) ?: 0f) * overlapGain * 0.36f
+                    }
+                    val bassBlend = if (swap) bassExchange(blend) else blend
+                    val outgoingAmps = transitionEqualizerAmps(tail, left, vocalCut * blend, bassCut * bassBlend)
+                    val incomingAmps = transitionEqualizerAmps(head, right, vocalCut * (1f - blend), bassCut * (1f - bassBlend))
+                    if (targetHelper) {
+                        setTransitionEqualizer(outgoingAmps)
+                        remote.setTransitionEqualizer(incomingAmps)
+                    } else {
+                        remote.setTransitionEqualizer(outgoingAmps)
+                        setTransitionEqualizer(incomingAmps)
+                    }
+                }
+                val reachedEnd = progress >= 1f ||
+                    outgoingDuration > 0L && outgoingPosition >= outgoingDuration - 50L
+                if (reachedEnd) break
+                delay(20)
+            }
+            synchronized(this@VlcAudioPlayer) {
+                if (targetHelper) {
+                    helperCurrent = true
+                    nativeEventsEnabled = false
+                    player.controls().stop()
+                    player.media().reset()
+                    helperEventsEnabled = true
+                    remote.setRate(baseSpeed)
+                } else {
+                    helperCurrent = false
+                    remote.close()
+                    helper = null
+                    helperEventsEnabled = false
+                    nativeEventsEnabled = true
+                    player.controls().setRate(baseSpeed)
+                }
+                transitionTargetHelper = null
+                activeSmartTransition = false
+                clearTransitionEqualizers()
+                applyVolume(player, 1f)
+                mutableState.update {
+                    it.copy(smartTransitionId = 0L, transitionInProgress = false)
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    override fun cancelTransition() {
+        if (transitionTargetHelper != null) cancelCrossfade()
+    }
+
     private fun helperPlayer(): VlcPlayerProcess = helper ?: VlcPlayerProcess { snapshot ->
         if (closed || !helperEventsEnabled) return@VlcPlayerProcess
+        if (snapshot.status == PlaybackStatus.ENDED && transitionTargetHelper != null) return@VlcPlayerProcess
         if (snapshot.status == PlaybackStatus.PLAYING) {
             startingWhilePlaying = false
             if (transitionTargetHelper == true) nativeEventsEnabled = false
@@ -276,6 +476,12 @@ class VlcAudioPlayer : AudioPlayer {
         if (closed) return
         when (mutableState.value.status) {
             PlaybackStatus.PLAYING -> {
+                if (activeSmartTransition) {
+                    player.controls().pause()
+                    helper?.togglePause()
+                    mutableState.update { it.copy(status = PlaybackStatus.PAUSED) }
+                    return
+                }
                 startingWhilePlaying = false
                 volumeFadeJob?.cancel()
                 if (pausePending) {
@@ -296,6 +502,12 @@ class VlcAudioPlayer : AudioPlayer {
                 }
             }
             PlaybackStatus.PAUSED -> {
+                if (activeSmartTransition) {
+                    player.controls().play()
+                    helper?.togglePause()
+                    mutableState.update { it.copy(status = PlaybackStatus.PLAYING) }
+                    return
+                }
                 volumeFadeJob?.cancel()
                 pausePending = false
                 if (pauseFadeEnabled) {
@@ -354,6 +566,7 @@ class VlcAudioPlayer : AudioPlayer {
     @Synchronized
     override fun seekTo(positionMs: Long) {
         if (closed) return
+        if (transitionTargetHelper != null) cancelCrossfade()
         val target = positionMs.coerceAtLeast(0L)
         if (usingHelper()) {
             pendingSeekMs = null
@@ -408,6 +621,25 @@ class VlcAudioPlayer : AudioPlayer {
         }
     }
 
+    @Synchronized
+    internal fun setTransitionEqualizer(amps: FloatArray) {
+        if (closed || amps.isEmpty()) return
+        val current = transitionEqualizer
+        if (current == null || current.bandCount() != amps.size) {
+            val created = Equalizer(amps.size)
+            player.audio().setEqualizer(created)
+            transitionEqualizer = created
+            created.setAmps(amps)
+        } else {
+            current.setAmps(amps)
+        }
+    }
+
+    private fun clearTransitionEqualizers() {
+        transitionEqualizer?.reset()
+        helper?.setTransitionEqualizer(FloatArray(10))
+    }
+
     private fun applyVolume(target: MediaPlayer, fade: Float) {
         val volume = scaledVolume(mediaVolume, gainMultiplier, fade)
         if (usingHelper()) helper?.setVolume(volume) else setNativeVolume(volume)
@@ -443,6 +675,7 @@ class VlcAudioPlayer : AudioPlayer {
         (volume * gain * fade).roundToInt().coerceIn(0, 200)
 
     private fun cancelCrossfade() {
+        val resetSmartTransition = activeSmartTransition || mutableState.value.transitionInProgress
         transitionJob?.cancel()
         transitionJob = null
         when (transitionTargetHelper) {
@@ -463,6 +696,16 @@ class VlcAudioPlayer : AudioPlayer {
             null -> Unit
         }
         transitionTargetHelper = null
+        if (resetSmartTransition) {
+            player.controls().setRate(playbackSpeed)
+            helper?.setRate(playbackSpeed)
+            activeSmartTransition = false
+            clearTransitionEqualizers()
+            applyVolume(player, 1f)
+            mutableState.update {
+                it.copy(smartTransitionId = 0L, transitionInProgress = false)
+            }
+        }
     }
 
     private fun release(target: MediaPlayer) {

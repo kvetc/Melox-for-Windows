@@ -723,6 +723,7 @@ private fun PlayerControls(
                     onSeek = onSeek,
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopStart),
                     enabled = !state.settings.immersiveMode,
+                    smartTransitionId = state.playback.smartTransitionId,
                 )
                 Row(Modifier.fillMaxWidth().offset(y = 19.dp)) {
                     Text(formatTime(position), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)

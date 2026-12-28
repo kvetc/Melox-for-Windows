@@ -46,6 +46,7 @@ internal val THIRD_PARTY_COMPONENTS = listOf(
     ThirdPartyComponent("SMTC_Windows", "KRTirtho", "licenses/MIT.txt", "https://github.com/KRTirtho/smtc_windows"),
     ThirdPartyComponent("Lyrics UpFront", "ijuice-j", "licenses/Lyrics-UpFront-MIT.txt", "https://github.com/ijuice-j/lyrics-upfront"),
     ThirdPartyComponent("MiSans", "小米科技有限责任公司", "licenses/MiSans-license.pdf", "https://hyperos.mi.com/font/zh/"),
+    ThirdPartyComponent("BeatNet", "Mojtaba Heydari / MeiloX", "licenses/BeatNet-NOTICE.txt", "https://github.com/mjhydri/BeatNet"),
     ThirdPartyComponent("VLC", "VideoLAN", "licenses/VLC-GPL-2.0.txt", "https://www.videolan.org/vlc/"),
     ThirdPartyComponent("vlcj", "Caprica Software Limited", "licenses/GPL-3.0.txt", "https://github.com/caprica/vlcj"),
     ThirdPartyComponent("Compose Multiplatform", "JetBrains and Compose contributors", "licenses/Apache-2.0.txt", "https://www.jetbrains.com/compose-multiplatform/"),

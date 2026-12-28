@@ -5,6 +5,7 @@ import kotlin.math.roundToInt
 enum class TrackTransitionMode(val title: String) {
     DEFAULT("默认"),
     CROSSFADE("交叉淡化"),
+    SMART("智能过渡"),
 }
 
 val PLAYBACK_SPEED_VALUES: List<Float> = (5..60).map { it * 5 / 100f }

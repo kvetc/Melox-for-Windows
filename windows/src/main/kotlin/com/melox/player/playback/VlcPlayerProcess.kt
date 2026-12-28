@@ -21,10 +21,15 @@ internal class VlcPlayerProcess(
     private var writer: BufferedWriter? = null
     @Volatile var playing = false
         private set
+    @Volatile var positionMs = 0L
+        private set
+    @Volatile var durationMs = 0L
+        private set
 
-    fun play(path: Path) {
+    fun play(path: Path, startPositionMs: Long = 0L) {
         start()
-        send("PLAY ${Base64.getEncoder().encodeToString(path.toAbsolutePath().normalize().toString().toByteArray())}")
+        positionMs = startPositionMs.coerceAtLeast(0L)
+        send("PLAY ${Base64.getEncoder().encodeToString(path.toAbsolutePath().normalize().toString().toByteArray())} ${startPositionMs.coerceAtLeast(0L)}")
     }
 
     fun setVolume(volume: Int) {
@@ -37,6 +42,10 @@ internal class VlcPlayerProcess(
 
     fun seek(positionMs: Long) {
         send("SEEK ${positionMs.coerceAtLeast(0L)}")
+    }
+
+    fun setTransitionEqualizer(amps: FloatArray) {
+        send("EQ ${amps.joinToString(",")}")
     }
 
     fun togglePause() {
@@ -113,6 +122,11 @@ internal class VlcPlayerProcess(
             "PAUSED", "STOPPED", "ENDED", "ERROR" -> false
             else -> playing
         }
+        when (parts[0]) {
+            "TIME" -> positionMs = value?.toLongOrNull() ?: 0L
+            "LENGTH" -> durationMs = value?.toLongOrNull() ?: 0L
+            "STOPPED" -> positionMs = 0L
+        }
         val snapshot = when (parts[0]) {
             "PLAYING" -> PlaybackSnapshot(status = PlaybackStatus.PLAYING)
             "PAUSED" -> PlaybackSnapshot(status = PlaybackStatus.PAUSED)
@@ -147,16 +161,20 @@ fun runVlcPlayerProcess() {
     try {
         while (true) {
             val line = readLine() ?: break
-            val parts = line.split(' ', limit = 2)
+            val parts = line.split(' ', limit = 3)
             val value = parts.getOrNull(1).orEmpty()
             when (parts[0]) {
                 "PLAY" -> runCatching {
                     val decoded = String(Base64.getDecoder().decode(value))
-                    player.play(Path.of(decoded))
+                    val startPositionMs = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+                    player.play(Path.of(decoded), startPositionMs, 1f)
                 }.onFailure { println("ERROR") }
                 "RATE" -> value.toFloatOrNull()?.let(player::setPlaybackSpeed)
                 "VOLUME" -> value.toIntOrNull()?.let(player::setVolume)
                 "SEEK" -> value.toLongOrNull()?.let(player::seekTo)
+                "EQ" -> player.setTransitionEqualizer(
+                    value.split(',').mapNotNull(String::toFloatOrNull).toFloatArray(),
+                )
                 "PAUSE" -> player.togglePause()
                 "STOP" -> player.stop()
                 "CLOSE" -> break

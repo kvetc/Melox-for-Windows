@@ -106,7 +106,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.0.9"
+private const val APP_VERSION = "1.0.10"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)
@@ -306,6 +306,17 @@ private fun AudioOutputSettingsPage(controller: AppController, state: AppUiState
                             steps = 6,
                             onValueChange = { seconds = it },
                             onValueChangeFinished = { controller.setCrossfadeSeconds(seconds.roundToInt()) },
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = state.settings.trackTransitionMode == TrackTransitionMode.SMART,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        SwitchPreference(
+                            title = "单曲循环使用智能过渡",
+                            checked = state.settings.smartTransitionOnRepeatOne,
+                            onCheckedChange = controller::setSmartTransitionOnRepeatOne,
                         )
                     }
                 }

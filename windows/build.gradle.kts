@@ -90,6 +90,7 @@ val prepareVlc = tasks.register<Copy>("prepareVlc") {
 
 val retainedVlcPlugins = listOf(
     "access/libattachment_plugin.dll",
+    "access_output/libaccess_output_file_plugin.dll",
     "access/libfilesystem_plugin.dll",
     "access/libidummy_plugin.dll",
     "audio_filter/**",
@@ -123,11 +124,14 @@ val retainedVlcPlugins = listOf(
     "demux/libvoc_plugin.dll",
     "demux/libwav_plugin.dll",
     "logger/libconsole_logger_plugin.dll",
+    "mux/libmux_dummy_plugin.dll",
     "packetizer/libpacketizer_copy_plugin.dll",
     "packetizer/libpacketizer_flac_plugin.dll",
     "packetizer/libpacketizer_mpeg4audio_plugin.dll",
     "packetizer/libpacketizer_mpegaudio_plugin.dll",
     "stream_filter/**",
+    "stream_out/libstream_out_standard_plugin.dll",
+    "stream_out/libstream_out_transcode_plugin.dll",
 )
 
 val desktopLyricsDirectory = layout.projectDirectory.dir("native/desktop-lyrics")
@@ -147,8 +151,33 @@ val buildDesktopLyrics = tasks.register<Exec>("buildDesktopLyrics") {
     )
 }
 
+val beatNetNativeDirectory = layout.buildDirectory.dir("native/beatnet")
+val beatNetNativeLibrary = beatNetNativeDirectory.map { it.file("beatnet_native.dll") }
+val compileBeatNet = tasks.register<Exec>("compileBeatNet") {
+    inputs.files(
+        fileTree("native/beatnet") { include("*.cpp", "*.h") },
+    ).withPropertyName("beatNetSources")
+    outputs.file(beatNetNativeLibrary)
+    doFirst { beatNetNativeDirectory.get().asFile.mkdirs() }
+    val jdkHome = System.getProperty("java.home")
+    commandLine(
+        "cmd.exe",
+        "/c",
+        "D:\\Android\\VSBuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat && " +
+            "cl.exe /nologo /std:c++17 /O2 /EHsc /MT /DNDEBUG /LD " +
+            "${file("native/beatnet/beatnet_native.cpp").absolutePath} " +
+            "${file("native/beatnet/jni_bridge.cpp").absolutePath} " +
+            "/I\"$jdkHome\\include\" /I\"$jdkHome\\include\\win32\" " +
+            "/Fo${beatNetNativeDirectory.get().asFile.absolutePath}/ " +
+            "/Fe${beatNetNativeLibrary.get().asFile.absolutePath}",
+    )
+}
+
 val prepareMeloxAppResources = tasks.register<Sync>("prepareMeloxAppResources") {
-    dependsOn(prepareVlc, buildDesktopLyrics)
+    dependsOn(prepareVlc, buildDesktopLyrics, compileBeatNet)
+    from(beatNetNativeLibrary) {
+        into("windows")
+    }
     from(desktopLyricsExecutable) {
         into("windows")
         rename { "desktop-lyrics.exe" }
@@ -165,6 +194,10 @@ val prepareMeloxAppResources = tasks.register<Sync>("prepareMeloxAppResources") 
         into("common/licenses")
         rename { "Melox-LICENSE.txt" }
     }
+    from("../app/src/main/assets/beatnet-notice.txt") {
+        into("common/licenses")
+        rename { "BeatNet-NOTICE.txt" }
+    }
     into(layout.buildDirectory.dir("app-resources"))
 }
 
@@ -176,6 +209,18 @@ tasks.configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    dependsOn(compileBeatNet)
+    systemProperty("melox.beatnet.native", beatNetNativeLibrary.get().asFile.absolutePath)
+}
+
+tasks.named<Copy>("processResources") {
+    from("../app/src/main/cpp/beatnet_weights.bin") {
+        into("beatnet")
+    }
+    from("../app/src/main/assets/beatnet-notice.txt") {
+        into("licenses")
+        rename { "BeatNet-NOTICE.txt" }
+    }
 }
 
 compose.desktop {
@@ -187,7 +232,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             packageName = "Melox for Windows"
-            packageVersion = "1.0.9"
+            packageVersion = "1.0.10"
             description = "Melox for Windows"
             vendor = "Melox"
             windows {

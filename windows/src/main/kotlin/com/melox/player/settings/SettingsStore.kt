@@ -36,6 +36,7 @@ private const val KEY_REPLAY_GAIN = "audio.replay.gain"
 private const val KEY_PAUSE_FADE = "audio.pause.fade"
 private const val KEY_TRANSITION_MODE = "audio.transition.mode"
 private const val KEY_CROSSFADE_SECONDS = "audio.crossfade.seconds"
+private const val KEY_SMART_REPEAT_ONE = "audio.smart.repeat.one"
 private const val KEY_PLAYBACK_SPEED = "playback.speed"
 private const val KEY_AUTO_PLAY = "playback.auto.play"
 private const val KEY_PREVIOUS_RESTARTS = "playback.previous.restarts"
@@ -177,6 +178,7 @@ data class AppSettings(
     val playbackPauseFade: Boolean = true,
     val trackTransitionMode: TrackTransitionMode = TrackTransitionMode.DEFAULT,
     val crossfadeSeconds: Int = 4,
+    val smartTransitionOnRepeatOne: Boolean = true,
     val playbackSpeed: Float = 1f,
     val autoPlayOnStart: Boolean = false,
     val previousTrackRestarts: Boolean = false,
@@ -281,6 +283,7 @@ internal fun settingsFromProperties(properties: Properties): AppSettings {
             TrackTransitionMode.valueOf(properties.getProperty(KEY_TRANSITION_MODE).orEmpty())
         }.getOrDefault(TrackTransitionMode.DEFAULT),
         crossfadeSeconds = normalizeCrossfadeSeconds(properties.getProperty(KEY_CROSSFADE_SECONDS)?.toIntOrNull() ?: 4),
+        smartTransitionOnRepeatOne = properties.getProperty(KEY_SMART_REPEAT_ONE, "true").toBoolean(),
         playbackSpeed = normalizePlaybackSpeed(properties.getProperty(KEY_PLAYBACK_SPEED)?.toFloatOrNull() ?: 1f),
         autoPlayOnStart = properties.getProperty(KEY_AUTO_PLAY, "false").toBoolean(),
         previousTrackRestarts = properties.getProperty(KEY_PREVIOUS_RESTARTS, "false").toBoolean(),
@@ -388,6 +391,7 @@ internal fun AppSettings.toProperties(): Properties = Properties().apply {
     setProperty(KEY_PAUSE_FADE, playbackPauseFade.toString())
     setProperty(KEY_TRANSITION_MODE, trackTransitionMode.name)
     setProperty(KEY_CROSSFADE_SECONDS, normalizeCrossfadeSeconds(crossfadeSeconds).toString())
+    setProperty(KEY_SMART_REPEAT_ONE, smartTransitionOnRepeatOne.toString())
     setProperty(KEY_PLAYBACK_SPEED, normalizePlaybackSpeed(playbackSpeed).toString())
     setProperty(KEY_AUTO_PLAY, autoPlayOnStart.toString())
     setProperty(KEY_PREVIOUS_RESTARTS, previousTrackRestarts.toString())

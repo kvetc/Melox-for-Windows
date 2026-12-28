@@ -15,6 +15,8 @@ data class PlaybackSnapshot(
     val durationMs: Long = 0L,
     val volume: Int = 80,
     val error: String? = null,
+    val smartTransitionId: Long = 0L,
+    val transitionInProgress: Boolean = false,
 )
 
 interface AudioPlayer : Closeable {
@@ -27,6 +29,16 @@ interface AudioPlayer : Closeable {
     fun crossfadeTo(path: Path, durationSeconds: Int, gainMultiplier: Float) {
         play(path, 0L, gainMultiplier)
     }
+    fun smartTransitionTo(
+        path: Path,
+        plan: SmartAutoMixPlan,
+        durationMs: Long,
+        gainMultiplier: Float,
+        publishSmartTransition: Boolean,
+    ) {
+        play(path, plan.incomingStartMs, gainMultiplier)
+    }
+    fun cancelTransition() = Unit
     fun togglePause()
     fun stop()
     fun seekTo(positionMs: Long)

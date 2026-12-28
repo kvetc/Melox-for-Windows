@@ -13,6 +13,10 @@ import com.melox.player.model.buildArtistGroups
 import com.melox.player.model.displayArtistName
 import com.melox.player.model.participatingArtistGroups
 import com.melox.player.playback.AudioPlayer
+import com.melox.player.playback.BeatNetAutoMixAnalyzer
+import com.melox.player.playback.SmartAutoMixPlan
+import com.melox.player.playback.VlcBeatNetAudioDecoder
+import com.melox.player.playback.smartOverlapDurationMs
 import com.melox.player.playback.PlaybackMode
 import com.melox.player.playback.PlaybackSessionStore
 import com.melox.player.playback.PlaybackSnapshot
@@ -38,6 +42,7 @@ import java.nio.file.Path
 import java.util.UUID
 import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class MainTab(val title: String) { HOME("首页"), SONGS("歌曲"), LIBRARY("音乐库"), SETTINGS("设置") }
 enum class SettingsPage(val title: String) {
@@ -253,6 +259,13 @@ class AppController(
     private val scrollPositions = mutableMapOf<String, ScrollPosition>()
     private val detailTabs = mutableMapOf<DetailRoute, Int>()
     private var crossfadeTriggeredFor: String? = null
+    private var smartDecoder: VlcBeatNetAudioDecoder? = null
+    private var smartAnalyzer: BeatNetAutoMixAnalyzer? = null
+    private var smartAnalysisJob: Job? = null
+    private var smartAnalysisKey: String? = null
+    private var smartAnalysisFinished = false
+    private var smartPlan: SmartAutoMixPlan? = null
+    private var smartPlanKey: String? = null
     private var lastSessionSaveMs = 0L
     private var sleepTimerJob: Job? = null
     private var lyricsJob: Job? = null
@@ -283,7 +296,10 @@ class AppController(
                 ) {
                     persistPlaybackSession(playback.positionMs)
                 }
-                if (playback.status == PlaybackStatus.PLAYING) maybeCrossfade(playback)
+                if (playback.status == PlaybackStatus.PLAYING) {
+                    maybeSmartTransition(playback)
+                    maybeCrossfade(playback)
+                }
                 if (playback.status == PlaybackStatus.ENDED && previousStatus != PlaybackStatus.ENDED) {
                     val current = mutableState.value
                     val extendedTimerEnded = current.sleepTimerExtending
@@ -388,11 +404,19 @@ class AppController(
 
     fun setTrackTransitionMode(mode: TrackTransitionMode) {
         crossfadeTriggeredFor = null
+        resetSmartAnalysis()
+        player.cancelTransition()
         updateSettings(mutableState.value.settings.copy(trackTransitionMode = mode))
     }
 
     fun setCrossfadeSeconds(seconds: Int) {
         updateSettings(mutableState.value.settings.copy(crossfadeSeconds = normalizeCrossfadeSeconds(seconds)))
+    }
+
+    fun setSmartTransitionOnRepeatOne(enabled: Boolean) {
+        resetSmartAnalysis()
+        player.cancelTransition()
+        updateSettings(mutableState.value.settings.copy(smartTransitionOnRepeatOne = enabled))
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -1133,7 +1157,11 @@ class AppController(
         startPositionMs: Long = 0L,
         crossfade: Boolean = false,
         preserveQueue: Boolean = false,
+        smartPlan: SmartAutoMixPlan? = null,
+        smartDurationMs: Long = 0L,
+        publishSmartTransition: Boolean = true,
     ) {
+        resetSmartAnalysis()
         if (mutableState.value.sleepTimerExtending) cancelSleepTimer()
         val suppliedQueue = queue.ifEmpty { listOf(track) }
         if (!preserveQueue) sourceQueue = suppliedQueue
@@ -1164,13 +1192,15 @@ class AppController(
             )
         }
         loadLyrics(track)
-        if ((crossfade || automaticCrossfade) && settings.trackTransitionMode == TrackTransitionMode.CROSSFADE) {
+        if (smartPlan != null && settings.trackTransitionMode == TrackTransitionMode.SMART) {
+            player.smartTransitionTo(track.path, smartPlan, smartDurationMs, gain, publishSmartTransition)
+        } else if ((crossfade || automaticCrossfade) && settings.trackTransitionMode == TrackTransitionMode.CROSSFADE) {
             player.crossfadeTo(track.path, settings.crossfadeSeconds, gain)
         } else {
             player.play(track.path, startPositionMs, gain)
         }
         crossfadeTriggeredFor = null
-        persistPlaybackSession(startPositionMs)
+        persistPlaybackSession(smartPlan?.incomingStartMs ?: startPositionMs)
     }
 
     fun playQueueItem(track: Track) {
@@ -1221,6 +1251,119 @@ class AppController(
         } else {
             player.stop()
         }
+    }
+
+    private fun resetSmartAnalysis() {
+        smartAnalysisJob?.cancel()
+        smartAnalysisJob = null
+        smartAnalysisKey = null
+        smartAnalysisFinished = false
+        smartPlan = null
+        smartPlanKey = null
+    }
+
+    private fun startSmartAnalysis(
+        key: String,
+        track: Track,
+        nextTrack: Track,
+        durationMs: Long,
+        singleRepeat: Boolean,
+    ) {
+        smartAnalysisKey = key
+        smartAnalysisFinished = false
+        smartPlan = null
+        smartPlanKey = null
+        smartAnalysisJob = scope.launch {
+            try {
+                val analyzer = smartAnalyzer ?: withContext(Dispatchers.IO) {
+                    val decoder = VlcBeatNetAudioDecoder()
+                    BeatNetAutoMixAnalyzer(decoder).also {
+                        smartDecoder = decoder
+                        smartAnalyzer = it
+                    }
+                }
+                val pair = analyzer.analyzePair(track.id, track.path, durationMs, nextTrack.id, nextTrack.path)
+                if (smartAnalysisKey != key) return@launch
+                val base = withContext(Dispatchers.Default) {
+                    BeatNetAutoMixAnalyzer.makePlan(pair, durationMs, singleRepeat, includeStems = false)
+                }
+                val refined = if (base == null) null else withContext(Dispatchers.Default) {
+                    BeatNetAutoMixAnalyzer.makePlan(pair, durationMs, singleRepeat, includeStems = true)
+                }
+                if (smartAnalysisKey != key) return@launch
+                smartPlan = refined ?: base
+                smartPlanKey = key
+                smartAnalysisFinished = true
+                smartAnalysisJob = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (smartAnalysisKey != key) return@launch
+                System.err.println("Smart transition analysis failed: ${error.message}")
+                smartPlan = null
+                smartPlanKey = key
+                smartAnalysisFinished = true
+                smartAnalysisJob = null
+            }
+        }
+    }
+
+    private fun maybeSmartTransition(playback: PlaybackSnapshot) {
+        val current = mutableState.value
+        val settings = current.settings
+        if (settings.trackTransitionMode != TrackTransitionMode.SMART || playback.transitionInProgress) return
+        val track = current.currentTrack ?: return
+        val singleRepeat = current.playbackMode == PlaybackMode.REPEAT_ONE
+        if (singleRepeat && !settings.smartTransitionOnRepeatOne) return
+        val currentIndex = current.queue.indexOfFirst { it.id == track.id }
+        val nextTrack = if (singleRepeat) {
+            track
+        } else {
+            if (current.queue.size <= 1) return
+            current.queue.getOrNull(currentIndex + 1) ?: current.queue.firstOrNull()
+        }?.takeIf { singleRepeat || it.id != track.id } ?: return
+        val duration = playback.durationMs.takeIf { it > 0L } ?: track.durationMs
+        if (duration <= 0L) return
+        val key = "${current.playbackIteration}|${track.id}|${nextTrack.id}|$duration|$singleRepeat"
+        if (smartAnalysisKey != key && smartPlanKey != key) {
+            resetSmartAnalysis()
+            startSmartAnalysis(key, track, nextTrack, duration, singleRepeat)
+        }
+        val plan = smartPlan.takeIf { smartPlanKey == key }
+        val analysisPending = smartAnalysisJob?.isActive == true && !smartAnalysisFinished
+        val speed = settings.playbackSpeed
+        if (plan != null) {
+            if (playback.positionMs < plan.outgoingStartMs) return
+        } else {
+            val fixedDuration = minOf(2_000L, duration / 3)
+            val fixedStart = (duration - (fixedDuration * speed).toLong()).coerceAtLeast(0L)
+            if (playback.positionMs < fixedStart) return
+        }
+        val overlap = smartOverlapDurationMs(
+            plan,
+            playback.positionMs,
+            duration,
+            speed,
+            analysisPending,
+            singleRepeat,
+        ) ?: return
+        val executionPlan = plan ?: SmartAutoMixPlan(
+            outgoingStartMs = playback.positionMs,
+            incomingStartMs = 0L,
+            durationMs = overlap,
+            outgoingEndRate = 1f,
+            incomingStartRate = 1f,
+            confidence = 0.0,
+        )
+        play(
+            nextTrack,
+            current.queue,
+            crossfade = true,
+            preserveQueue = singleRepeat,
+            smartPlan = executionPlan,
+            smartDurationMs = overlap,
+            publishSmartTransition = plan != null,
+        )
     }
 
     private fun maybeCrossfade(playback: PlaybackSnapshot) {
@@ -1323,6 +1466,7 @@ class AppController(
     }
 
     fun seekTo(positionMs: Long) {
+        resetSmartAnalysis()
         val target = positionMs.coerceAtLeast(0L)
         player.seekTo(target)
         mutableState.update {
@@ -1361,6 +1505,11 @@ class AppController(
         sleepTimerJob?.cancel()
         lyricsJob?.cancel()
         scanJob?.cancel()
+        resetSmartAnalysis()
+        smartAnalyzer?.close()
+        smartDecoder?.close()
+        smartAnalyzer = null
+        smartDecoder = null
         persistPlaybackSession()
         scope.cancel()
         player.close()
