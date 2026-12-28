@@ -53,11 +53,15 @@ class SmartTransitionControllerTest {
             controller.play(tracks[0], tracks)
             val active = withTimeout(25_000) {
                 controller.state.first {
-                    it.currentTrack?.id == tracks[1].id && it.playback.transitionInProgress &&
+                    it.currentTrack?.id == tracks[0].id && it.playback.transitionInProgress &&
                         it.playback.smartTransitionId != 0L
                 }
             }
-            assertEquals(tracks[1].id, active.currentTrack?.id)
+            assertEquals(tracks[0].id, active.currentTrack?.id)
+            val handedOff = withTimeout(10_000) {
+                controller.state.first { it.currentTrack?.id == tracks[1].id && it.playback.transitionInProgress }
+            }
+            assertEquals(tracks[1].id, handedOff.currentTrack?.id)
             withTimeout(15_000) {
                 controller.state.first { !it.playback.transitionInProgress && it.playback.smartTransitionId == 0L }
             }

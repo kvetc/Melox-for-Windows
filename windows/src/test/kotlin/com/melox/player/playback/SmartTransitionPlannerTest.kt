@@ -314,7 +314,7 @@ class TransitionEqualizerTest {
         val amps = transitionEqualizerAmps(stems, 10, vocalCut = 0.5f, bassCut = 0.25f)
 
         assertEquals(10, amps.size)
-        assertEquals(-5f, amps[0])
+        assertEquals(-2.4988f, amps[0], 0.001f)
         assertTrue(amps[1] < amps[0])
         assertTrue(amps[3] < 0f)
         assertTrue(amps[6] < 0f)

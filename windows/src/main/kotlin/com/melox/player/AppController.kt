@@ -40,6 +40,7 @@ import java.io.Closeable
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -266,6 +267,7 @@ class AppController(
     private var smartAnalysisFinished = false
     private var smartPlan: SmartAutoMixPlan? = null
     private var smartPlanKey: String? = null
+    private var smartPreparedKey: String? = null
     private var lastSessionSaveMs = 0L
     private var sleepTimerJob: Job? = null
     private var lyricsJob: Job? = null
@@ -1180,27 +1182,50 @@ class AppController(
         )
         val automaticCrossfade = current.playback.status == PlaybackStatus.PLAYING &&
             current.currentTrack?.id != track.id
-        mutableState.update {
-            it.copy(
-                currentTrack = track,
-                trackChangeDirection = direction,
-                playbackIteration = it.playbackIteration + 1,
-                queue = effectiveQueue,
-                queueExpanded = false,
-                actionTrack = null,
-                playback = it.playback.copy(positionMs = startPositionMs.coerceAtLeast(0L), error = null),
-            )
+        val handoffCommitted = AtomicBoolean(false)
+        val commitTrackChange = commit@{
+            if (!handoffCommitted.compareAndSet(false, true)) return@commit
+            if (smartPlan != null &&
+                (mutableState.value.playbackIteration != current.playbackIteration ||
+                    mutableState.value.currentTrack?.id != current.currentTrack?.id)
+            ) {
+                return@commit
+            }
+            mutableState.update {
+                it.copy(
+                    currentTrack = track,
+                    trackChangeDirection = direction,
+                    playbackIteration = it.playbackIteration + 1,
+                    queue = effectiveQueue,
+                    queueExpanded = false,
+                    actionTrack = null,
+                    playback = it.playback.copy(
+                        positionMs = (smartPlan?.incomingStartMs ?: startPositionMs).coerceAtLeast(0L),
+                        error = null,
+                    ),
+                )
+            }
+            loadLyrics(track)
+            persistPlaybackSession(smartPlan?.incomingStartMs ?: startPositionMs)
         }
-        loadLyrics(track)
         if (smartPlan != null && settings.trackTransitionMode == TrackTransitionMode.SMART) {
-            player.smartTransitionTo(track.path, smartPlan, smartDurationMs, gain, publishSmartTransition)
-        } else if ((crossfade || automaticCrossfade) && settings.trackTransitionMode == TrackTransitionMode.CROSSFADE) {
-            player.crossfadeTo(track.path, settings.crossfadeSeconds, gain)
+            player.smartTransitionTo(
+                track.path,
+                smartPlan,
+                smartDurationMs,
+                gain,
+                publishSmartTransition,
+                commitTrackChange,
+            )
         } else {
-            player.play(track.path, startPositionMs, gain)
+            if ((crossfade || automaticCrossfade) && settings.trackTransitionMode == TrackTransitionMode.CROSSFADE) {
+                player.crossfadeTo(track.path, settings.crossfadeSeconds, gain)
+            } else {
+                player.play(track.path, startPositionMs, gain)
+            }
+            commitTrackChange()
         }
         crossfadeTriggeredFor = null
-        persistPlaybackSession(smartPlan?.incomingStartMs ?: startPositionMs)
     }
 
     fun playQueueItem(track: Track) {
@@ -1260,6 +1285,7 @@ class AppController(
         smartAnalysisFinished = false
         smartPlan = null
         smartPlanKey = null
+        smartPreparedKey = null
     }
 
     private fun startSmartAnalysis(
@@ -1332,6 +1358,13 @@ class AppController(
         val plan = smartPlan.takeIf { smartPlanKey == key }
         val analysisPending = smartAnalysisJob?.isActive == true && !smartAnalysisFinished
         val speed = settings.playbackSpeed
+        if (plan != null && smartPreparedKey != key &&
+            playback.positionMs >= plan.outgoingStartMs - (5_000L * speed).toLong() &&
+            playback.positionMs < plan.outgoingStartMs
+        ) {
+            smartPreparedKey = key
+            player.prepareSmartTransition(nextTrack.path, plan)
+        }
         if (plan != null) {
             if (playback.positionMs < plan.outgoingStartMs) return
         } else {

@@ -29,13 +29,16 @@ interface AudioPlayer : Closeable {
     fun crossfadeTo(path: Path, durationSeconds: Int, gainMultiplier: Float) {
         play(path, 0L, gainMultiplier)
     }
+    fun prepareSmartTransition(path: Path, plan: SmartAutoMixPlan) = Unit
     fun smartTransitionTo(
         path: Path,
         plan: SmartAutoMixPlan,
         durationMs: Long,
         gainMultiplier: Float,
         publishSmartTransition: Boolean,
+        onHandoff: () -> Unit = {},
     ) {
+        onHandoff()
         play(path, plan.incomingStartMs, gainMultiplier)
     }
     fun cancelTransition() = Unit

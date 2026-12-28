@@ -3,6 +3,7 @@ package com.melox.player.playback
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.sin
 
 internal fun SmartAutoMixPlan.remainingOverlapMs(positionMs: Long, speed: Float): Long {
@@ -103,5 +104,8 @@ internal fun transitionEqualizerAmps(
         vocal3,
         vocal3,
     )
-    return FloatArray(cuts.size) { index -> -20f * cuts[index].coerceIn(0f, 1f) }
+    return FloatArray(cuts.size) { index ->
+        val remaining = 1.0 - cuts[index].coerceIn(0f, 1f)
+        (20.0 * log10(remaining.coerceAtLeast(0.01))).toFloat().coerceIn(-20f, 0f)
+    }
 }

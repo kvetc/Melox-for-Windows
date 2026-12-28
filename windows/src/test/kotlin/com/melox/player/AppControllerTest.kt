@@ -8,6 +8,7 @@ import com.melox.player.playback.PlaybackMode
 import com.melox.player.playback.PlaybackSessionStore
 import com.melox.player.playback.PlaybackSnapshot
 import com.melox.player.playback.PlaybackStatus
+import com.melox.player.playback.SmartAutoMixPlan
 import com.melox.player.playback.StoredPlaybackSession
 import com.melox.player.settings.AppSettings
 import com.melox.player.settings.SettingsStore
@@ -532,7 +533,7 @@ class AppControllerTest {
     }
 
     @Test
-    fun removingMainFolderPromotesFirstCustomFolderWithoutDuplicates() {
+    fun removingMainFolderPromotesFirstCustomFolderWithoutDuplicates() = runBlocking {
         val main = Files.createDirectories(temporaryDirectory.resolve("Main"))
         val first = Files.createDirectories(temporaryDirectory.resolve("First"))
         val second = Files.createDirectories(temporaryDirectory.resolve("Second"))
@@ -553,6 +554,7 @@ class AppControllerTest {
         assertEquals(listOf(first, second), listOf(settings.musicFolder) + settings.customMusicFolders)
         assertEquals(first, SettingsStore(temporaryDirectory).load().musicFolder)
         assertEquals(listOf(second), SettingsStore(temporaryDirectory).load().customMusicFolders)
+        withTimeout(5_000) { controller.state.first { !it.isScanning } }
         controller.close()
         scope.cancel()
     }
@@ -570,6 +572,43 @@ class AppControllerTest {
 
         assertEquals(main, controller.state.value.settings.musicFolder)
         assertEquals(listOf(first), controller.state.value.settings.customMusicFolders)
+        controller.close()
+        scope.cancel()
+    }
+
+    @Test
+    fun smartTransitionKeepsCurrentTrackUntilTheDeckHandoff() {
+        val first = track("smart-first.mp3")
+        val second = track("smart-second.mp3")
+        var pendingHandoff: (() -> Unit)? = null
+        val player = object : AudioPlayer by FakeAudioPlayer() {
+            override fun smartTransitionTo(
+                path: Path,
+                plan: SmartAutoMixPlan,
+                durationMs: Long,
+                gainMultiplier: Float,
+                publishSmartTransition: Boolean,
+                onHandoff: () -> Unit,
+            ) {
+                pendingHandoff = onHandoff
+            }
+        }
+        val (controller, scope) = controller(
+            tracks = listOf(first, second),
+            configure = { it.copy(trackTransitionMode = TrackTransitionMode.SMART) },
+            player = player,
+        )
+        controller.play(first, listOf(first, second))
+        val iteration = controller.state.value.playbackIteration
+        val plan = SmartAutoMixPlan(0L, 0L, 3_000L, 1f, 1f, 0.8)
+
+        controller.play(second, listOf(first, second), smartPlan = plan, smartDurationMs = 3_000L)
+
+        assertEquals(first, controller.state.value.currentTrack)
+        assertEquals(iteration, controller.state.value.playbackIteration)
+        pendingHandoff!!.invoke()
+        assertEquals(second, controller.state.value.currentTrack)
+        assertEquals(iteration + 1, controller.state.value.playbackIteration)
         controller.close()
         scope.cancel()
     }

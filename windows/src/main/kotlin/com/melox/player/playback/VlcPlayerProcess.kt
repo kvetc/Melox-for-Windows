@@ -25,6 +25,8 @@ internal class VlcPlayerProcess(
         private set
     @Volatile var durationMs = 0L
         private set
+    @Volatile var requestedVolume = 80
+        private set
 
     fun play(path: Path, startPositionMs: Long = 0L) {
         start()
@@ -33,6 +35,7 @@ internal class VlcPlayerProcess(
     }
 
     fun setVolume(volume: Int) {
+        requestedVolume = volume.coerceIn(0, 200)
         send("VOLUME ${volume.coerceIn(0, 200)}")
     }
 
@@ -46,6 +49,10 @@ internal class VlcPlayerProcess(
 
     fun setTransitionEqualizer(amps: FloatArray) {
         send("EQ ${amps.joinToString(",")}")
+    }
+
+    fun clearTransitionEqualizer() {
+        send("EQ_CLEAR")
     }
 
     fun togglePause() {
@@ -175,6 +182,7 @@ fun runVlcPlayerProcess() {
                 "EQ" -> player.setTransitionEqualizer(
                     value.split(',').mapNotNull(String::toFloatOrNull).toFloatArray(),
                 )
+                "EQ_CLEAR" -> player.clearTransitionEqualizer()
                 "PAUSE" -> player.togglePause()
                 "STOP" -> player.stop()
                 "CLOSE" -> break

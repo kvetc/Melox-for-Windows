@@ -6,11 +6,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -19,8 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,19 +90,15 @@ fun PlayerProgressTrack(
             },
         contentAlignment = Alignment.Center,
     ) {
+        if (glowAlpha > 0f && progress > 0f) {
+            Box(
+                Modifier.align(Alignment.CenterStart).fillMaxWidth(progress).height(trackHeight)
+                    .blur(5.dp, BlurredEdgeTreatment.Unbounded)
+                    .background(contentColor.copy(alpha = 0.5f * glowAlpha), CircleShape),
+            )
+        }
         Canvas(Modifier.fillMaxWidth().height(trackHeight)) {
             val cornerRadius = CornerRadius(size.height / 2f)
-            if (glowAlpha > 0f) {
-                repeat(3) { index ->
-                    val outset = (index + 1) * 3.dp.toPx()
-                    drawRoundRect(
-                        color = contentColor.copy(alpha = (0.16f - index * 0.04f) * glowAlpha),
-                        topLeft = Offset(-outset, -outset),
-                        size = Size(size.width + outset * 2, size.height + outset * 2),
-                        cornerRadius = CornerRadius(size.height / 2f + outset),
-                    )
-                }
-            }
             drawRoundRect(
                 color = contentColor.copy(alpha = 0.12f),
                 size = size,
