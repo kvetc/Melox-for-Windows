@@ -12,6 +12,15 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class VlcAudioPlayerTest {
     @Test
+    fun compensatesVlcCubicVolumeCurve() {
+        val corrected = vlcFadeMultiplier(0.5f)
+        assertEquals(0.5f, corrected * corrected * corrected, 0.0001f)
+        assertEquals(0.5f, vlcFadeMultiplier(0.125f), 0.0001f)
+        assertEquals(0f, vlcFadeMultiplier(0f))
+        assertEquals(1f, vlcFadeMultiplier(1f))
+    }
+
+    @Test
     fun appliesSeekRequestedImmediatelyAfterPlay() = runBlocking {
         val audio = System.getenv("MELOX_TEST_AUDIO")?.let(Path::of)
         assumeTrue(audio != null && Files.isRegularFile(audio), "Set MELOX_TEST_AUDIO to run the VLC integration test")

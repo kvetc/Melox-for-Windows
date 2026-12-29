@@ -790,7 +790,7 @@ class VlcAudioPlayer : AudioPlayer {
     }
 
     private fun scaledVolume(volume: Int, gain: Float, fade: Float): Int =
-        (volume * gain * fade).roundToInt().coerceIn(0, 200)
+        (volume * gain * vlcFadeMultiplier(fade)).roundToInt().coerceIn(0, 200)
 
     private fun cancelCrossfade() {
         val smartTransition = activeSmartTransition
@@ -916,6 +916,9 @@ class VlcAudioPlayer : AudioPlayer {
         }
     }
 }
+
+internal fun vlcFadeMultiplier(fade: Float): Float =
+    Math.cbrt(fade.coerceIn(0f, 1f).toDouble()).toFloat()
 
 private fun Equalizer.resetTransitionBands() {
     reset()
