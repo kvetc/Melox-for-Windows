@@ -13,6 +13,8 @@ import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.StdCallLibrary.StdCallCallback
 import java.awt.Frame
 import java.awt.Window
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.WindowStateListener
 
 private interface DwmApi : StdCallLibrary {
@@ -55,6 +57,8 @@ private interface User32Api : StdCallLibrary {
         flags: Int,
     ): Boolean
     fun ShowWindow(window: WinDef.HWND, command: Int): Boolean
+    fun LoadCursorW(instance: Pointer?, name: Pointer): Pointer
+    fun SetCursor(cursor: Pointer): Pointer
 }
 
 private fun interface WindowProc : StdCallCallback {
@@ -128,13 +132,42 @@ internal class NativeWindowManager(private val window: Window) {
     private var maximizedDragTimer: javax.swing.Timer? = null
     private var activeResizeHit: Int? = null
     private var normalBounds: WinDef.RECT? = null
+    private var normalWindowBounds: WinDef.RECT? = null
     private var maximizedBeforeFullScreen = false
+    private var fullScreenResizableBefore = true
+    private fun currentWindowRect(): WinDef.RECT = WinDef.RECT().also {
+        user32.GetWindowRect(handle, it)
+    }
+
+    private fun copyRect(source: WinDef.RECT): WinDef.RECT = WinDef.RECT().apply {
+        left = source.left
+        top = source.top
+        right = source.right
+        bottom = source.bottom
+    }
+
+    private fun updateNormalWindowBounds() {
+        if (!fullScreen.value && !maximized.value && !user32.IsZoomed(handle) && window.isVisible) {
+            normalWindowBounds = currentWindowRect()
+        }
+    }
+
+    private fun applyNormalWindowBounds() {
+        if (fullScreen.value || maximized.value || user32.IsZoomed(handle)) return
+        normalWindowBounds?.let(::applyNativeBounds)
+    }
+
     private fun minimumNativeSize(): Pair<Int, Int> {
         val transform = window.graphicsConfiguration?.defaultTransform
         val scaleX = transform?.scaleX ?: 1.0
         val scaleY = transform?.scaleY ?: 1.0
         return kotlin.math.ceil(window.minimumSize.width * scaleX).toInt() to
             kotlin.math.ceil(window.minimumSize.height * scaleY).toInt()
+    }
+
+    private val boundsListener = object : ComponentAdapter() {
+        override fun componentMoved(event: ComponentEvent) = updateNormalWindowBounds()
+        override fun componentResized(event: ComponentEvent) = updateNormalWindowBounds()
     }
 
     private val stateListener = WindowStateListener { event ->
@@ -144,6 +177,7 @@ internal class NativeWindowManager(private val window: Window) {
             maximized.value = newMaximized
             updateWindowCorners(newMaximized)
         }
+        if (!fullScreen.value) (window as? Frame)?.isResizable = !newMaximized
     }
 
     fun attach() {
@@ -163,6 +197,8 @@ internal class NativeWindowManager(private val window: Window) {
         val margins = DwmMargins().apply { top = 1 }
         dwm.DwmExtendFrameIntoClientArea(handle, margins)
         window.addWindowStateListener(stateListener)
+        window.addComponentListener(boundsListener)
+        normalWindowBounds = currentWindowRect()
 
         val proc = WindowProc { hwnd, message, wParam, lParam ->
             handleWindowMessage(hwnd, message, wParam, lParam)
@@ -174,7 +210,10 @@ internal class NativeWindowManager(private val window: Window) {
             CallbackReference.getFunctionPointer(proc),
         )
         user32.SetWindowPos(handle, null, 0, 0, 0, 0, FRAME_CHANGED)
-        maximizedDragTimer = javax.swing.Timer(16) { checkMaximizedDrag() }.apply { start() }
+        maximizedDragTimer = javax.swing.Timer(16) {
+            checkMaximizedDrag()
+            checkResizeCursor()
+        }.apply { start() }
     }
 
     fun minimize() {
@@ -187,9 +226,13 @@ internal class NativeWindowManager(private val window: Window) {
             return
         }
         val targetMaximized = !maximized.value
+        if (targetMaximized && !user32.IsZoomed(handle)) normalWindowBounds = currentWindowRect()
         maximized.value = targetMaximized
         updateWindowCorners(targetMaximized)
         user32.ShowWindow(handle, if (targetMaximized) SW_MAXIMIZE else SW_RESTORE)
+        if (!targetMaximized) {
+            javax.swing.SwingUtilities.invokeLater { applyNormalWindowBounds() }
+        }
     }
 
     fun setTopmost(enabled: Boolean) {
@@ -203,10 +246,21 @@ internal class NativeWindowManager(private val window: Window) {
 
     private fun setFullScreen(enabled: Boolean) {
         if (fullScreen.value == enabled) return
+        val frame = window as? Frame
         if (enabled) {
-            maximizedBeforeFullScreen = maximized.value
-            normalBounds = WinDef.RECT().also { user32.GetWindowRect(handle, it) }
-            if (maximized.value) user32.ShowWindow(handle, SW_RESTORE)
+            val wasZoomed = maximized.value || user32.IsZoomed(handle)
+            maximizedBeforeFullScreen = wasZoomed
+            normalBounds = if (wasZoomed) {
+                normalWindowBounds?.let(::copyRect) ?: currentWindowRect()
+            } else {
+                currentWindowRect().also { normalWindowBounds = copyRect(it) }
+            }
+            if (wasZoomed) {
+                frame?.extendedState = Frame.NORMAL
+                user32.ShowWindow(handle, SW_RESTORE)
+            }
+            fullScreenResizableBefore = frame?.isResizable ?: true
+            frame?.isResizable = false
             maximized.value = false
             fullScreen.value = true
             updateWindowCorners(true)
@@ -217,36 +271,63 @@ internal class NativeWindowManager(private val window: Window) {
             val monitorInfo = WinUser.MONITORINFO()
             User32.INSTANCE.GetMonitorInfo(monitor, monitorInfo)
             val bounds = monitorInfo.rcMonitor
-            user32.SetWindowPos(
-                handle,
-                null,
-                bounds.left,
-                bounds.top,
-                bounds.right - bounds.left,
-                bounds.bottom - bounds.top,
-                SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED,
-            )
+            fun placeInMonitor() {
+                applyNativeBounds(bounds)
+            }
+            placeInMonitor()
+            if (user32.IsZoomed(handle)) {
+                user32.ShowWindow(handle, SW_RESTORE)
+                placeInMonitor()
+            }
+            javax.swing.SwingUtilities.invokeLater {
+                if (fullScreen.value) placeInMonitor()
+            }
+            javax.swing.Timer(180) {
+                if (fullScreen.value) placeInMonitor()
+            }.apply { isRepeats = false; start() }
         } else {
             fullScreen.value = false
+            frame?.isResizable = fullScreenResizableBefore
             val style = user32.GetWindowLongW(handle, GWL_STYLE)
             user32.SetWindowLongW(handle, GWL_STYLE, style or WS_CAPTION or WS_THICKFRAME)
             dwm.DwmExtendFrameIntoClientArea(handle, DwmMargins().apply { top = 1 })
-            normalBounds?.let { bounds ->
-                user32.SetWindowPos(
-                    handle,
-                    null,
-                    bounds.left,
-                    bounds.top,
-                    bounds.right - bounds.left,
-                    bounds.bottom - bounds.top,
-                    SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED,
-                )
-            }
+            normalBounds?.let(::applyNativeBounds)
             normalBounds = null
             maximized.value = maximizedBeforeFullScreen
             updateWindowCorners(maximizedBeforeFullScreen)
             if (maximizedBeforeFullScreen) user32.ShowWindow(handle, SW_MAXIMIZE)
+            window.validate()
         }
+    }
+
+    private fun applyNativeBounds(bounds: WinDef.RECT) {
+        val transform = window.graphicsConfiguration?.defaultTransform
+        val scaleX = transform?.scaleX ?: 1.0
+        val scaleY = transform?.scaleY ?: 1.0
+        val width = bounds.right - bounds.left
+        val height = bounds.bottom - bounds.top
+        window.setBounds(
+            (bounds.left / scaleX).toInt(),
+            (bounds.top / scaleY).toInt(),
+            (width / scaleX).toInt(),
+            (height / scaleY).toInt(),
+        )
+        user32.SetWindowPos(
+            handle,
+            null,
+            bounds.left,
+            bounds.top,
+            width,
+            height,
+            SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED,
+        )
+        window.validate()
+        User32.INSTANCE.SendMessage(
+            handle,
+            WM_SIZE,
+            WinDef.WPARAM(0),
+            WinDef.LPARAM((width and 0xFFFF).toLong() or (height.toLong() shl 16)),
+        )
     }
 
     fun show() {
@@ -272,6 +353,7 @@ internal class NativeWindowManager(private val window: Window) {
         previousProc = null
         windowProc = null
         window.removeWindowStateListener(stateListener)
+        window.removeComponentListener(boundsListener)
         onTrayIconClick = null
         onTrayIconRightClick = null
         onTaskbarCommand = null
@@ -291,6 +373,10 @@ internal class NativeWindowManager(private val window: Window) {
         val childProc = WindowProc { hwnd, message, wParam, lParam ->
             val resizingDisabled = fullScreen.value || maximized.value || user32.IsZoomed(handle)
             when {
+                message == WM_SETCURSOR && resizingDisabled && shouldOverrideResizeCursor(lParam) -> {
+                    showArrowCursor()
+                    WinDef.LRESULT(1)
+                }
                 message == WM_NCHITTEST && resizingDisabled -> {
                     WinDef.LRESULT((if (isCaptionPoint(lParam)) HTTRANSPARENT else HTCLIENT).toLong())
                 }
@@ -373,6 +459,7 @@ internal class NativeWindowManager(private val window: Window) {
         }
         if (message == WM_NCCALCSIZE && wParam.toInt() != 0) {
             if (fullScreen.value || user32.IsZoomed(hwnd)) {
+                previousProc?.let { user32.CallWindowProcW(it, hwnd, message, wParam, lParam) }
                 val monitor = User32.INSTANCE.MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST)
                 val monitorInfo = WinUser.MONITORINFO()
                 User32.INSTANCE.GetMonitorInfo(monitor, monitorInfo)
@@ -389,6 +476,13 @@ internal class NativeWindowManager(private val window: Window) {
             (fullScreen.value || maximized.value || user32.IsZoomed(hwnd))
         ) {
             return WinDef.LRESULT(0)
+        }
+        if (message == WM_SETCURSOR &&
+            (fullScreen.value || maximized.value || user32.IsZoomed(hwnd)) &&
+            shouldOverrideResizeCursor(lParam)
+        ) {
+            showArrowCursor()
+            return WinDef.LRESULT(1)
         }
         if (message == WM_NCLBUTTONDOWN) {
             val hit = wParam.toInt()
@@ -469,6 +563,10 @@ internal class NativeWindowManager(private val window: Window) {
 
     private fun resizeHit(lParam: WinDef.LPARAM): Int? {
         if (maximized.value) return null
+        return resizeBorderHit(lParam)
+    }
+
+    private fun resizeBorderHit(lParam: WinDef.LPARAM): Int? {
         val (x, y) = screenPoint(lParam)
         val rect = WinDef.RECT()
         user32.GetWindowRect(handle, rect)
@@ -489,6 +587,43 @@ internal class NativeWindowManager(private val window: Window) {
             right -> HTRIGHT
             else -> null
         }
+    }
+
+    private fun shouldOverrideResizeCursor(lParam: WinDef.LPARAM): Boolean {
+        val hit = lParam.toInt() and 0xFFFF
+        if (hit in HTLEFT..HTBOTTOMRIGHT) return true
+        val point = WinDef.POINT()
+        user32.GetCursorPos(point)
+        return isResizeBorderPoint(point)
+    }
+
+    private fun checkResizeCursor() {
+        if (!fullScreen.value && !maximized.value && !user32.IsZoomed(handle)) return
+        val point = WinDef.POINT()
+        user32.GetCursorPos(point)
+        if (isResizeBorderPoint(point)) showArrowCursor()
+    }
+
+    private fun isResizeBorderPoint(point: WinDef.POINT): Boolean {
+        val x = point.x
+        val y = point.y
+        val origin = WinDef.POINT()
+        val client = WinDef.RECT()
+        user32.ClientToScreen(handle, origin)
+        user32.GetClientRect(handle, client)
+        val borderX = user32.GetSystemMetrics(SM_CXSIZEFRAME) + user32.GetSystemMetrics(SM_CXPADDEDBORDER)
+        val borderY = user32.GetSystemMetrics(SM_CYSIZEFRAME) + user32.GetSystemMetrics(SM_CXPADDEDBORDER)
+        val insideClient = x >= origin.x && x < origin.x + client.right &&
+            y >= origin.y && y < origin.y + client.bottom
+        return insideClient && (
+            x < origin.x + borderX || x >= origin.x + client.right - borderX ||
+                y < origin.y + borderY || y >= origin.y + client.bottom - borderY
+            )
+    }
+
+    private fun showArrowCursor() {
+        val arrow = user32.LoadCursorW(null, Pointer.createConstant(IDC_ARROW))
+        user32.SetCursor(arrow)
     }
 
     private fun screenPoint(lParam: WinDef.LPARAM): Pair<Int, Int> {
@@ -543,7 +678,10 @@ internal class NativeWindowManager(private val window: Window) {
         const val WM_NCCALCSIZE = 0x0083
         const val WM_EXITSIZEMOVE = 0x0232
         const val WM_NCHITTEST = 0x0084
+        const val WM_SETCURSOR = 0x0020
+        const val IDC_ARROW = 32512
         const val WM_SYSCOMMAND = 0x0112
+        const val WM_SIZE = 0x0005
         const val SC_SIZE = 0xF000
         const val WM_NCLBUTTONDOWN = 0x00A1
         const val WM_NCLBUTTONUP = 0x00A2

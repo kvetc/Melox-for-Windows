@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +55,14 @@ fun OverlayBottomSheet(
     scrollOffset: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val registryKey = remember { Any() }
+    val latestDismiss by rememberUpdatedState(onDismissRequest)
+    DisposableEffect(show, allowDismiss, onDismissRequest) {
+        if (show && allowDismiss && onDismissRequest != null) {
+            OverlayDismissRegistry.register(registryKey, modal = false) { latestDismiss?.invoke() }
+        }
+        onDispose { OverlayDismissRegistry.unregister(registryKey) }
+    }
     val dividerAlpha by animateFloatAsState(
         targetValue = if (scrollOffset?.invoke()?.let { it > 0.5f } == true) 1f else 0f,
         label = "sheetHeaderDivider",

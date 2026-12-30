@@ -139,7 +139,7 @@ fun TrackContextMenuArea(
             createPlaylistVisible = false
         },
     )
-    GlassDialog(
+    MeloxDialog(
         show = mutation != null,
         backdrop = backdrop,
         title = if (mutation == TrackContextMutation.DELETE) "删除歌曲" else "隐藏歌曲",

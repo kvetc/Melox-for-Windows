@@ -107,7 +107,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val APP_VERSION = "1.1.1"
+private const val APP_VERSION = "1.2.0"
 internal val LocalSettingsListState = staticCompositionLocalOf<LazyListState?> { null }
 
 private data class SettingsDestination(val page: SettingsPage?, val depth: Int)
@@ -128,6 +128,7 @@ fun SettingsRootScreen(controller: AppController, state: AppUiState, wide: Boole
             null -> SettingsHomePage(controller, pageState, wide)
             SettingsPage.APPEARANCE -> AppearanceSettingsPage(controller, pageState, wide)
             SettingsPage.LYRICS -> LyricsSettingsPage(controller, pageState, wide)
+            SettingsPage.SHORTCUTS -> ShortcutSettingsPage(controller, pageState, wide)
             SettingsPage.LYRICS_INTERFACE -> LyricsInterfaceSettingsPage(controller, pageState, wide)
             SettingsPage.DESKTOP_LYRICS -> DesktopLyricsSettingsPage(controller, pageState, wide)
             SettingsPage.AUDIO_OUTPUT -> AudioOutputSettingsPage(controller, pageState, wide)
@@ -167,6 +168,7 @@ private fun SettingsHomePage(controller: AppController, state: AppUiState, wide:
                     DefaultHomePreference(controller, state)
                     ArrowPreference("外观", onClick = { controller.openSettingsPage(SettingsPage.APPEARANCE) })
                     ArrowPreference("歌词", onClick = { controller.openSettingsPage(SettingsPage.LYRICS) })
+                    ArrowPreference("快捷键", onClick = { controller.openSettingsPage(SettingsPage.SHORTCUTS) })
                 }
             }
             item { GroupTitle("音乐库") }
@@ -1106,7 +1108,7 @@ internal fun SettingsPageFrame(
 }
 
 @Composable
-private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
+internal fun GroupTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.padding(horizontal = 28.dp, vertical = 8.dp),
@@ -1116,7 +1118,7 @@ private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
+internal fun SettingsCard(content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
         content()
     }
@@ -1137,7 +1139,7 @@ internal fun ConfirmSettingsDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    GlassDialog(
+    MeloxDialog(
         show = show,
         backdrop = LocalMeloxBackdrop.current,
         title = title,

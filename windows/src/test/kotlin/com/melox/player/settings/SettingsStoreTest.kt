@@ -87,6 +87,11 @@ class SettingsStoreTest {
                 ),
                 hiddenTrackPaths = setOf("C:\\Music\\hidden.mp3"),
                 hiddenFolderPaths = setOf("C:\\Music\\Hidden"),
+                keyboardShortcuts = mapOf(
+                    ShortcutAction.PLAY_PAUSE to KeyCombo(67, ctrl = true),
+                    ShortcutAction.VOLUME_UP to KeyCombo(122, shift = true),
+                    ShortcutAction.NEXT to null,
+                ),
             ),
         )
         val restored = SettingsStore(temporaryDirectory).load()
@@ -160,6 +165,34 @@ class SettingsStoreTest {
         )
         assertEquals(setOf("C:\\Music\\hidden.mp3"), restored.hiddenTrackPaths)
         assertEquals(setOf("C:\\Music\\Hidden"), restored.hiddenFolderPaths)
+        assertEquals(mapOf(
+            ShortcutAction.PLAY_PAUSE to KeyCombo(67, ctrl = true),
+            ShortcutAction.VOLUME_UP to KeyCombo(122, shift = true),
+            ShortcutAction.NEXT to null,
+        ), restored.keyboardShortcuts)
+        assertEquals(null, restored.shortcutCombo(ShortcutAction.NEXT))
+        assertEquals(ShortcutAction.SEARCH.defaultCombo, restored.shortcutCombo(ShortcutAction.SEARCH))
+    }
+
+    @Test
+    fun keyboardShortcutDefaultsAndSerializationAreStable() {
+        assertEquals(10, ShortcutAction.entries.size)
+        val defaults = ShortcutAction.entries.associateWith { it.defaultCombo.label() }
+        assertEquals("空格", defaults[ShortcutAction.PLAY_PAUSE])
+        assertEquals("Ctrl + 向左箭头", defaults[ShortcutAction.PREVIOUS])
+        assertEquals("Ctrl + 向右箭头", defaults[ShortcutAction.NEXT])
+        assertEquals("向右箭头", defaults[ShortcutAction.SEEK_FORWARD])
+        assertEquals("向左箭头", defaults[ShortcutAction.SEEK_BACKWARD])
+        assertEquals("Ctrl + 向上箭头", defaults[ShortcutAction.VOLUME_UP])
+        assertEquals("Ctrl + 向下箭头", defaults[ShortcutAction.VOLUME_DOWN])
+        assertEquals("Esc", defaults[ShortcutAction.BACK])
+        assertEquals("Ctrl + F", defaults[ShortcutAction.SEARCH])
+        assertEquals("F5", defaults[ShortcutAction.REFRESH_LIBRARY])
+
+        val combo = KeyCombo(123, ctrl = true, shift = true)
+        assertEquals(combo, KeyCombo.parse(combo.serialize()))
+        assertEquals(null, KeyCombo.parse("invalid"))
+        assertEquals(emptyMap(), settingsFromProperties(java.util.Properties()).keyboardShortcuts)
     }
 
     @Test

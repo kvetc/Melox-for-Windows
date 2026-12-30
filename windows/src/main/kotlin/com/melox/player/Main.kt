@@ -21,9 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
@@ -44,12 +42,18 @@ import com.melox.player.playback.PlaybackStatus
 import com.melox.player.playback.runVlcPlayerProcess
 import com.melox.player.settings.CloseWindowAction
 import com.melox.player.settings.SettingsStore
+import com.melox.player.settings.ShortcutAction
+import com.melox.player.settings.KeyCombo
+import com.melox.player.settings.shortcutCombo
 import com.melox.player.settings.ThemeMode
+import com.melox.player.ui.OverlayDismissRegistry
+import com.melox.player.ui.ShortcutRecording
 import com.melox.player.ui.GlassWarmup
 import com.melox.player.ui.LocalMiSansFontFamily
 import com.melox.player.ui.LocalSnackbarHostState
 import com.melox.player.ui.LocalTextInputFocused
 import com.melox.player.ui.MeloxApp
+import com.melox.player.ui.isPlayerWideLayout
 import com.melox.player.ui.rememberMiSansFontFamily
 import com.melox.player.ui.rememberMiSansTextStyles
 import com.melox.player.ui.WindowCaptionButtonsWidth
@@ -62,6 +66,7 @@ import java.awt.Dimension
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -108,40 +113,66 @@ fun main(args: Array<String>) {
         val bitmap = requireNotNull(ClassLoader.getSystemResourceAsStream("icon.png")).use(::loadImageBitmap)
         BitmapPainter(bitmap)
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val shortcutScope = androidx.compose.runtime.rememberCoroutineScope()
     Window(
         onCloseRequest = { windowCloseRequested.value = true },
         onPreviewKeyEvent = { event ->
-            if (event.type == KeyEventType.KeyDown && event.key == Key.Spacebar &&
-                !state.searchActive && !state.searchTransitionActive && !textInputFocused.value
-            ) {
-                controller.togglePlayback()
-                true
-            } else {
-                false
-            }
-        },
-        onKeyEvent = { event ->
-            if (event.type != KeyEventType.KeyDown) {
-                false
-            } else {
-                when {
-                    event.isCtrlPressed && event.key == Key.DirectionLeft -> {
-                        controller.previous()
-                        true
+            when {
+                event.type != KeyEventType.KeyDown -> false
+                ShortcutRecording.listener != null -> {
+                    KeyCombo.fromEvent(event)?.let { ShortcutRecording.listener?.invoke(it) }
+                    true
+                }
+                else -> {
+                    val action = ShortcutAction.entries.firstOrNull {
+                        state.settings.shortcutCombo(it)?.matches(event) == true
                     }
-                    event.isCtrlPressed && event.key == Key.DirectionRight -> {
-                        controller.next()
-                        true
+                    val inputSafe = action == ShortcutAction.BACK || action == ShortcutAction.SEARCH
+                    when {
+                        action == null -> false
+                        textInputFocused.value && !inputSafe -> false
+                        action == ShortcutAction.PLAY_PAUSE &&
+                            (state.searchActive || state.searchTransitionActive) -> false
+                        else -> {
+                            when (action) {
+                                ShortcutAction.PLAY_PAUSE -> controller.togglePlayback()
+                                ShortcutAction.PREVIOUS -> controller.previous()
+                                ShortcutAction.NEXT -> controller.next()
+                                ShortcutAction.SEEK_FORWARD -> controller.seekBy(5_000L)
+                                ShortcutAction.SEEK_BACKWARD -> controller.seekBy(-5_000L)
+                                ShortcutAction.VOLUME_UP -> controller.setVolume(state.settings.volume + 5)
+                                ShortcutAction.VOLUME_DOWN -> controller.setVolume(state.settings.volume - 5)
+                                ShortcutAction.SEARCH -> if (!state.searchActive) controller.openSearch()
+                                ShortcutAction.REFRESH_LIBRARY -> if (!state.isScanning) controller.scan()
+                                ShortcutAction.BACK -> shortcutScope.launch {
+                                    if (OverlayDismissRegistry.dismissModal()) return@launch
+                                    val snackbar = snackbarHostState.newestSnackbarData()
+                                    if (snackbar != null) {
+                                        snackbar.dismiss()
+                                        return@launch
+                                    }
+                                    if (OverlayDismissRegistry.dismissSheet()) return@launch
+                                    val latest = controller.state.value
+                                    when {
+                                        latest.playerExpanded -> controller.setPlayerExpanded(false)
+                                        latest.searchActive -> controller.dismissSearch()
+                                        latest.settingsPage != null -> controller.closeSettingsPage()
+                                        latest.detailRoute != null -> controller.closeDetail()
+                                        latest.playlistSecondary -> controller.closePlaylistSecondary()
+                                        latest.selectedShortcut != null -> controller.selectTab(com.melox.player.MainTab.HOME)
+                                        else -> {
+                                            val defaultTab = runCatching {
+                                                com.melox.player.MainTab.valueOf(latest.settings.defaultHome)
+                                            }.getOrDefault(com.melox.player.MainTab.HOME)
+                                            if (latest.selectedTab != defaultTab) controller.selectTab(defaultTab)
+                                        }
+                                    }
+                                }
+                            }
+                            true
+                        }
                     }
-                    event.key == Key.DirectionLeft -> {
-                        controller.seekBy(-5_000L)
-                        true
-                    }
-                    event.key == Key.DirectionRight -> {
-                        controller.seekBy(5_000L)
-                        true
-                    }
-                    else -> false
                 }
             }
         },
@@ -273,7 +304,6 @@ fun main(args: Array<String>) {
                 fontScale = baseDensity.fontScale,
             )
         }
-        val snackbarHostState = remember { SnackbarHostState() }
         CompositionLocalProvider(
             LocalDensity provides displayDensity,
             LocalSnackbarHostState provides snackbarHostState,
@@ -326,10 +356,17 @@ fun main(args: Array<String>) {
                     MiuixPopupHost()
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val wide = isMiuixWideLayout(maxWidth, maxHeight)
+                        val playerWide = isPlayerWideLayout(maxWidth, maxHeight)
                         SnackbarHost(
                             state = snackbarHostState,
                             modifier = Modifier.align(Alignment.BottomCenter).wrapContentWidth().widthIn(max = 520.dp)
-                                .padding(bottom = if (state.playerExpanded) 0.dp else if (wide) 68.dp else 84.dp),
+                                .padding(
+                                    bottom = if (state.playerExpanded) {
+                                        0.dp
+                                    } else {
+                                        (if (wide) 68.dp else 84.dp) + if (playerWide) 8.dp else 0.dp
+                                    },
+                                ),
                         )
                     }
                     WindowControls(

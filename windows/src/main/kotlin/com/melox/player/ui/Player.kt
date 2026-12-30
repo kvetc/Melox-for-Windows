@@ -109,25 +109,30 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onCyclePlaybackMode: () -> Unit,
     showSkipButtons: Boolean,
+    wideLayout: Boolean = false,
     backdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack ?: return
+    val cardHeight = if (wideLayout) 60.dp else 52.dp
+    val artworkSize = if (wideLayout) 44.dp else 36.dp
+    val buttonSize = if (wideLayout) 52.dp else 44.dp
+    val cornerRadius = if (wideLayout) 30.dp else 26.dp
     Card(
-        modifier = modifier.padding(bottom = 8.dp).height(52.dp).fillMaxWidth().clickable(
+        modifier = modifier.padding(bottom = 8.dp).height(cardHeight).fillMaxWidth().clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = onExpand,
         ).glassPanel(
             backdrop = backdrop,
-            shape = GlassShape(26.dp),
+            shape = GlassShape(cornerRadius),
             material = GlassNavigationBarDefaults.material(),
             stroke = GlassNavigationBarDefaults.stroke(),
             shadow = GlassShadows.Regular,
             shading = false,
-            fallback = Modifier.clip(RoundedCornerShape(26.dp)).background(MiuixTheme.colorScheme.surfaceContainer),
+            fallback = Modifier.clip(RoundedCornerShape(cornerRadius)).background(MiuixTheme.colorScheme.surfaceContainer),
         ),
-        cornerRadius = 26.dp,
+        cornerRadius = cornerRadius,
         insideMargin = PaddingValues(start = 8.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
         colors = CardDefaults.defaultColors(color = androidx.compose.ui.graphics.Color.Transparent),
     ) {
@@ -139,7 +144,7 @@ fun MiniPlayer(
                 MiniPlayerArtwork(
                     track = track,
                     direction = state.trackChangeDirection,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(artworkSize),
                 )
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f).height(36.dp), verticalArrangement = Arrangement.Center) {
@@ -167,7 +172,7 @@ fun MiniPlayer(
                 }
             }
             if (showSkipButtons) {
-                IconButton(onClick = onCyclePlaybackMode, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onCyclePlaybackMode, modifier = Modifier.size(buttonSize)) {
                     AnimatedContent(
                         targetState = state.playbackMode,
                         transitionSpec = {
@@ -197,9 +202,9 @@ fun MiniPlayer(
                         )
                     }
                 }
-                TrackSkipIconButton(direction = -1, onClick = onPrevious)
+                TrackSkipIconButton(direction = -1, onClick = onPrevious, touchSize = buttonSize)
             }
-            IconButton(onClick = onTogglePlayback, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onTogglePlayback, modifier = Modifier.size(buttonSize)) {
                 AnimatedContent(
                     targetState = state.playback.status == PlaybackStatus.PLAYING,
                     transitionSpec = {
@@ -222,9 +227,9 @@ fun MiniPlayer(
                 }
             }
             if (showSkipButtons) {
-                TrackSkipIconButton(direction = 1, onClick = onNext)
+                TrackSkipIconButton(direction = 1, onClick = onNext, touchSize = buttonSize)
             }
-            IconButton(onClick = onOpenQueue, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onOpenQueue, modifier = Modifier.size(buttonSize)) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Playlist.toImageVector(),
                     contentDescription = "播放列表",

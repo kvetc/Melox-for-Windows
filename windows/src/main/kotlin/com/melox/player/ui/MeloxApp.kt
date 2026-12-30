@@ -114,6 +114,7 @@ fun MeloxApp(
             ) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = isMiuixWideLayout(maxWidth, maxHeight)
+            val playerWide = isPlayerWideLayout(maxWidth, maxHeight)
             val railState = rememberGlassNavigationRailState(initialExpanded = true)
             if (wide) {
                 Box(Modifier.fillMaxSize()) {
@@ -148,6 +149,7 @@ fun MeloxApp(
                                     onNext = controller::next,
                                     onCyclePlaybackMode = controller::cyclePlaybackMode,
                                     showSkipButtons = wide,
+                                    wideLayout = playerWide,
                                     onOpenQueue = { controller.setQueueExpanded(true) },
                                     backdrop = activeBackdrop,
                                     modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
@@ -213,6 +215,7 @@ fun MeloxApp(
                                 onNext = controller::next,
                                 onCyclePlaybackMode = controller::cyclePlaybackMode,
                                 showSkipButtons = wide,
+                                wideLayout = playerWide,
                                 onOpenQueue = { controller.setQueueExpanded(true) },
                                 backdrop = activeBackdrop,
                             )

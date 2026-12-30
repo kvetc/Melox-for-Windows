@@ -61,6 +61,7 @@ enum class MainTab(val title: String) { HOME("首页"), SONGS("歌曲"), LIBRARY
 enum class SettingsPage(val title: String) {
     APPEARANCE("外观"),
     LYRICS("歌词"),
+    SHORTCUTS("快捷键"),
     LYRICS_INTERFACE("歌词界面"),
     DESKTOP_LYRICS("桌面歌词"),
     SCAN_MUSIC("扫描音乐"),

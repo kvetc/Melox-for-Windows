@@ -524,7 +524,7 @@ fun LibraryDetailScreen(
                 showRename = false
             },
         )
-        GlassDialog(
+        MeloxDialog(
             show = showDelete,
             backdrop = LocalMeloxBackdrop.current,
             title = "删除歌单",
@@ -547,7 +547,7 @@ fun LibraryDetailScreen(
                 }
             }
         }
-        GlassDialog(
+        MeloxDialog(
             show = showRemoveSelected,
             backdrop = LocalMeloxBackdrop.current,
             title = "从歌单移除",

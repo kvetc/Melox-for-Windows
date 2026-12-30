@@ -215,6 +215,7 @@ data class AppSettings(
     val playlistSortField: String = "CUSTOM",
     val playlistSortDescending: Boolean = false,
     val folderPlaylistsEnabled: Boolean = false,
+    val keyboardShortcuts: Map<ShortcutAction, KeyCombo?> = emptyMap(),
 )
 
 class SettingsStore(
@@ -369,6 +370,16 @@ internal fun settingsFromProperties(properties: Properties): AppSettings {
         playlistSortField = properties.getProperty(KEY_PLAYLIST_SORT_FIELD, "CUSTOM"),
         playlistSortDescending = properties.getProperty(KEY_PLAYLIST_SORT_DESCENDING, "false").toBoolean(),
         folderPlaylistsEnabled = properties.getProperty(KEY_FOLDER_PLAYLISTS, "false").toBoolean(),
+        keyboardShortcuts = buildMap {
+            ShortcutAction.entries.forEach { action ->
+                val raw = properties.getProperty("shortcut.${action.id}")
+                if (raw == "cleared") {
+                    put(action, null)
+                } else {
+                    KeyCombo.parse(raw)?.let { put(action, it) }
+                }
+            }
+        },
     )
 }
 
@@ -445,6 +456,9 @@ internal fun AppSettings.toProperties(): Properties = Properties().apply {
     setProperty(KEY_PLAYLIST_SORT_FIELD, playlistSortField)
     setProperty(KEY_PLAYLIST_SORT_DESCENDING, playlistSortDescending.toString())
     setProperty(KEY_FOLDER_PLAYLISTS, folderPlaylistsEnabled.toString())
+    keyboardShortcuts.forEach { (action, combo) ->
+        setProperty("shortcut.${action.id}", combo?.serialize() ?: "cleared")
+    }
 }
 
 private fun Properties.readPaths(prefix: String): List<String> {

@@ -302,7 +302,7 @@ fun TrackActionOverlay(
         },
     )
 
-    GlassDialog(
+    MeloxDialog(
         show = mutation != null,
         backdrop = backdrop,
         title = if (mutation == TrackMutation.DELETE) "删除歌曲" else "隐藏歌曲",
@@ -616,7 +616,7 @@ internal fun PlaylistNameDialog(
         if (show) nameState.edit { replace(0, length, initialName) }
         else textInputFocused?.value = false
     }
-    GlassDialog(
+    MeloxDialog(
         show = show,
         backdrop = backdrop,
         title = title,
