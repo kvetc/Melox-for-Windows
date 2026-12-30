@@ -223,8 +223,8 @@ private fun DesktopLyricsFrame.toJson(artwork: ByteArray?): String {
     return buildString {
         append("{\"type\":\"state\",\"settings\":")
         appendDesktopSettings(desktop)
-        append(",\"track\":")
         val current = track
+        append(",\"track\":")
         if (current == null) {
             append("null")
         } else {
@@ -291,6 +291,7 @@ private fun StringBuilder.appendDesktopSettings(settings: DesktopLyricsSettings)
     append(",\"text_weight\":").append(settings.textWeight)
     append(",\"hide_on_fullscreen\":").append(settings.hideOnFullscreen)
     append(",\"hide_on_pause\":").append(settings.hideOnPause)
+    append(",\"hide_when_no_lyrics\":").append(settings.hideWhenNoLyrics)
     append(",\"lock_position\":").append(settings.lockPosition)
     append(",\"card_style\":").appendJsonString(settings.cardStyle.wireValue)
     append(",\"background_opacity\":").append(settings.backgroundOpacityPercent / 100f)

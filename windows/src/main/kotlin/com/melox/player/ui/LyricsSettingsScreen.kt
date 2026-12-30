@@ -311,17 +311,22 @@ fun DesktopLyricsSettingsPage(controller: AppController, state: AppUiState, wide
                 ) {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         SwitchPreference(
-                            title = "全屏应用时自动隐藏桌面歌词",
+                            title = "全屏应用时隐藏",
                             checked = settings.hideOnFullscreen,
                             onCheckedChange = { hide -> update { it.copy(hideOnFullscreen = hide) } },
                         )
                         SwitchPreference(
-                            title = "暂停播放时自动隐藏桌面歌词",
+                            title = "暂停时隐藏",
                             checked = settings.hideOnPause,
                             onCheckedChange = { hide -> update { it.copy(hideOnPause = hide) } },
                         )
                         SwitchPreference(
-                            title = "固定桌面歌词窗口位置",
+                            title = "纯音乐或无歌词时隐藏",
+                            checked = settings.hideWhenNoLyrics,
+                            onCheckedChange = { hide -> update { it.copy(hideWhenNoLyrics = hide) } },
+                        )
+                        SwitchPreference(
+                            title = "固定桌面歌词位置",
                             checked = settings.lockPosition,
                             onCheckedChange = { lock -> update { it.copy(lockPosition = lock) } },
                         )

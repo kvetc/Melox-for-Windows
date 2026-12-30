@@ -595,9 +595,12 @@ impl App {
 
     fn update_visibility(&mut self) {
         let fullscreen = self.desktop.hide_on_fullscreen && fullscreen_other(self.hwnd);
+        let no_lyrics = self.desktop.hide_when_no_lyrics
+            && matches!(self.model.status, Status::Idle | Status::NoLyrics | Status::Offline);
         let visible = self.desktop.enabled
             && !self.manual_hidden
             && !(self.desktop.hide_on_pause && !self.model.playing)
+            && !no_lyrics
             && !fullscreen;
         self.set_visible(visible);
         if visible && self.settings.always_on_top {
@@ -1143,6 +1146,7 @@ impl App {
                     let _ = KillTimer(self.hwnd, TIMER_RETRY);
                 }
                 self.tray.set_playing(false);
+                self.update_visibility();
             }
             Event::Playback(Some(p)) => {
                 self.tray.set_playing(p.playing);
@@ -1258,6 +1262,7 @@ impl App {
                 self.model.lines = result.lines;
                 self.model.translations = result.translations;
                 self.focus.invalidate_stack();
+                self.update_visibility();
                 self.dirty = true;
             }
             Event::Art { key, decoded } => {

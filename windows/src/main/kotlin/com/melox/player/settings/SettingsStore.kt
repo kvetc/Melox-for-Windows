@@ -69,6 +69,7 @@ private const val KEY_DESKTOP_LYRICS_SECONDARY_FONT_SIZE = "lyrics.desktop.secon
 private const val KEY_DESKTOP_LYRICS_TEXT_WEIGHT = "lyrics.desktop.text.weight"
 private const val KEY_DESKTOP_LYRICS_HIDE_FULLSCREEN = "lyrics.desktop.hide.fullscreen"
 private const val KEY_DESKTOP_LYRICS_HIDE_PAUSE = "lyrics.desktop.hide.pause"
+private const val KEY_DESKTOP_LYRICS_HIDE_NO_LYRICS = "lyrics.desktop.hide.no.lyrics"
 private const val KEY_DESKTOP_LYRICS_LOCK = "lyrics.desktop.lock"
 private const val KEY_DESKTOP_LYRICS_CARD_STYLE = "lyrics.desktop.card.style"
 private const val KEY_DESKTOP_LYRICS_LEGACY_CARD_BACKGROUND = "lyrics.desktop.card.background"
@@ -109,6 +110,7 @@ data class DesktopLyricsSettings(
     val textWeight: Int = 500,
     val hideOnFullscreen: Boolean = true,
     val hideOnPause: Boolean = true,
+    val hideWhenNoLyrics: Boolean = false,
     val lockPosition: Boolean = false,
     val cardStyle: DesktopLyricsCardStyle = DesktopLyricsCardStyle.TRANSPARENT,
     val backgroundOpacityPercent: Int = 100,
@@ -339,6 +341,7 @@ internal fun settingsFromProperties(properties: Properties): AppSettings {
             textWeight = properties.getProperty(KEY_DESKTOP_LYRICS_TEXT_WEIGHT)?.toIntOrNull()?.coerceIn(300, 800) ?: 500,
             hideOnFullscreen = properties.getProperty(KEY_DESKTOP_LYRICS_HIDE_FULLSCREEN, "true").toBoolean(),
             hideOnPause = properties.getProperty(KEY_DESKTOP_LYRICS_HIDE_PAUSE, "true").toBoolean(),
+            hideWhenNoLyrics = properties.getProperty(KEY_DESKTOP_LYRICS_HIDE_NO_LYRICS, "false").toBoolean(),
             lockPosition = properties.getProperty(KEY_DESKTOP_LYRICS_LOCK, "false").toBoolean(),
             cardStyle = DesktopLyricsCardStyle.entries.firstOrNull {
                 it.wireValue == properties.getProperty(KEY_DESKTOP_LYRICS_CARD_STYLE)
@@ -433,6 +436,7 @@ internal fun AppSettings.toProperties(): Properties = Properties().apply {
     setProperty(KEY_DESKTOP_LYRICS_TEXT_WEIGHT, desktopLyrics.textWeight.coerceIn(300, 800).toString())
     setProperty(KEY_DESKTOP_LYRICS_HIDE_FULLSCREEN, desktopLyrics.hideOnFullscreen.toString())
     setProperty(KEY_DESKTOP_LYRICS_HIDE_PAUSE, desktopLyrics.hideOnPause.toString())
+    setProperty(KEY_DESKTOP_LYRICS_HIDE_NO_LYRICS, desktopLyrics.hideWhenNoLyrics.toString())
     setProperty(KEY_DESKTOP_LYRICS_LOCK, desktopLyrics.lockPosition.toString())
     setProperty(KEY_DESKTOP_LYRICS_CARD_STYLE, desktopLyrics.cardStyle.wireValue)
     setProperty(KEY_DESKTOP_LYRICS_BACKGROUND_OPACITY, desktopLyrics.backgroundOpacityPercent.coerceIn(0, 100).toString())

@@ -76,7 +76,9 @@ fun WindowControls(
     onToggleFullScreen: () -> Unit,
     onRefreshLibrary: () -> Unit,
     desktopLyricsEnabled: Boolean,
+    desktopLyricsLocked: Boolean,
     onToggleDesktopLyrics: () -> Unit,
+    onToggleDesktopLyricsLock: () -> Unit,
     onClose: () -> Unit,
     onPlayerClose: () -> Unit,
 ) {
@@ -134,6 +136,10 @@ fun WindowControls(
             },
             GlassMenuEntry("桌面歌词", selected = desktopLyricsEnabled, dividerBefore = true) {
                 onToggleDesktopLyrics()
+                menuExpanded = false
+            },
+            GlassMenuEntry("固定桌面歌词", selected = desktopLyricsLocked) {
+                onToggleDesktopLyricsLock()
                 menuExpanded = false
             },
         ),

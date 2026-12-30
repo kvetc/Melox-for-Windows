@@ -468,7 +468,10 @@ private fun TrackActionSummary(track: Track, onClose: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         track.resolveAudioQuality()?.let { ProjectBadge(it) }
                         Text(
                             text = displayArtistName(track.artist),

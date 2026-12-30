@@ -382,8 +382,16 @@ fun main(args: Array<String>) {
                         onToggleFullScreen = nativeWindow::toggleFullScreen,
                         onRefreshLibrary = { if (!state.isScanning) controller.scan() },
                         desktopLyricsEnabled = state.settings.desktopLyrics.enabled,
+                        desktopLyricsLocked = state.settings.desktopLyrics.lockPosition,
                         onToggleDesktopLyrics = {
                             controller.setDesktopLyricsEnabled(!state.settings.desktopLyrics.enabled)
+                        },
+                        onToggleDesktopLyricsLock = {
+                            val settings = controller.state.value.settings
+                            val desktop = settings.desktopLyrics
+                            controller.updateSettings(
+                                settings.copy(desktopLyrics = desktop.copy(lockPosition = !desktop.lockPosition)),
+                            )
                         },
                         onClose = { windowCloseRequested.value = true },
                         onPlayerClose = { controller.setPlayerExpanded(false) },
